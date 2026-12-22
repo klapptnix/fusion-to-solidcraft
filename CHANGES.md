@@ -87,6 +87,8 @@ Which designs are read:
 
 - Builds each step in an open SolidCraft session (`solidcraft-cli mcp --headless`) and compares the rebuilt bodies
   with Fusion's after every step (lockstep); a step the engine refuses is taken out so the rest still builds.
+- Closes the whole SolidCraft subprocess tree on Windows with `taskkill /T /F`, makes session cleanup idempotent,
+  and closes remaining sessions when translation exits.
 - Profile picks: the right sketch point for sketches off the XY plane, and profiles matched to SolidCraft's own
   regions by area and centroid.
 - Many more features: Box, Cylinder, Sphere, Move, Combine, Hole (simple, counterbore, countersink, clearance,
