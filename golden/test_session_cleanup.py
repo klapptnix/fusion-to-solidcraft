@@ -54,6 +54,16 @@ class SessionCleanupTests(unittest.TestCase):
         self.assertEqual(session.proc.kill_calls, 1)
         self.assertEqual(session.proc.wait_timeouts, [10])
 
+    def test_posix_close_kills_process_group(self):
+        session = self.make_session()
+        with mock.patch.object(TRANSLATOR.os, "name", "posix"), mock.patch.object(
+                TRANSLATOR.os, "killpg", create=True) as killpg, mock.patch.object(
+                TRANSLATOR.signal, "SIGKILL", 9, create=True):
+            session.close()
+        killpg.assert_called_once_with(123, 9)
+        self.assertEqual(session.proc.wait_timeouts, [10])
+        self.assertEqual(session.proc.kill_calls, 0)
+
     def test_close_all_sessions_closes_and_clears_registry(self):
         first, second = self.make_session(), self.make_session()
         with mock.patch.dict(TRANSLATOR.lockstep_sessions, {1: first, 2: second}, clear=True), \

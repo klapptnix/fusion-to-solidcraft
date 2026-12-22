@@ -23,6 +23,7 @@ import json
 import re
 import os
 import shutil
+import signal
 import subprocess
 import threading
 import time
@@ -1800,9 +1801,12 @@ class Session(object):
     def __init__(self, cli):
         self.cli = cli
         self._closed = False
+        popen_options = {}
+        if os.name != "nt":
+            popen_options["start_new_session"] = True
         self.proc = subprocess.Popen([cli, "mcp", "--headless", "--allow-any-path"], stdin=subprocess.PIPE,
                                      stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
-                                     cwd=os.path.dirname(cli) or None)
+                                     cwd=os.path.dirname(cli) or None, **popen_options)
         self.buf, self.rid = b"", 0
         # Windows' select() takes sockets only: on a pipe it fails with "OSError: [WinError 10093]
         # Either the application has not called WSAStartup", so every check fell back to `eval`.
@@ -1839,6 +1843,10 @@ class Session(object):
                 if result.returncode == 0:
                     self.proc.wait(timeout=10)
                     return
+            else:
+                os.killpg(self.proc.pid, signal.SIGKILL)
+                self.proc.wait(timeout=10)
+                return
         except Exception:
             pass
         try:
