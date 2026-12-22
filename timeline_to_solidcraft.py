@@ -1799,6 +1799,7 @@ class Session(object):
 
     def __init__(self, cli):
         self.cli = cli
+        self._closed = False
         self.proc = subprocess.Popen([cli, "mcp", "--headless", "--allow-any-path"], stdin=subprocess.PIPE,
                                      stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
                                      cwd=os.path.dirname(cli) or None)
@@ -1811,11 +1812,15 @@ class Session(object):
             import queue
             self.chunks = queue.Queue()
             threading.Thread(target=self._pump, daemon=True).start()
-        self.rpc("initialize", {"protocolVersion": "2024-11-05", "capabilities": {},
-                                "clientInfo": {"name": "crosslink-translator", "version": "1"}})
-        self.proc.stdin.write(json.dumps({"jsonrpc": "2.0", "method": "notifications/initialized"}).encode() + b"\n")
-        self.proc.stdin.flush()
-        self.fresh()
+        try:
+            self.rpc("initialize", {"protocolVersion": "2024-11-05", "capabilities": {},
+                                    "clientInfo": {"name": "crosslink-translator", "version": "1"}})
+            self.proc.stdin.write(json.dumps({"jsonrpc": "2.0", "method": "notifications/initialized"}).encode() + b"\n")
+            self.proc.stdin.flush()
+            self.fresh()
+        except Exception:
+            self.close()
+            raise
 
     def fresh(self):
         self.applied, self.undos, self.touched = [], [], []
@@ -1824,6 +1829,18 @@ class Session(object):
         self.fps[0] = self.fingerprint()[0]
 
     def close(self):
+        if getattr(self, "_closed", False):
+            return
+        self._closed = True
+        try:
+            if os.name == "nt":
+                result = subprocess.run(["taskkill", "/PID", str(self.proc.pid), "/T", "/F"],
+                                        stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=10)
+                if result.returncode == 0:
+                    self.proc.wait(timeout=10)
+                    return
+        except Exception:
+            pass
         try:
             self.proc.kill()
             self.proc.wait(timeout=10)
@@ -2012,6 +2029,13 @@ class Session(object):
 def end_session():
     s = lockstep_sessions.pop(threading.get_ident(), None)
     if s:
+        s.close()
+
+
+def close_all_sessions():
+    sessions = list(lockstep_sessions.values())
+    lockstep_sessions.clear()
+    for s in sessions:
         s.close()
 
 
@@ -3338,7 +3362,7 @@ def utf8_output():
             st.reconfigure(encoding="utf-8")
 
 
-def main():
+def _main():
     global LOCKSTEP_TIMEOUT_S, VERIFY_TIMEOUT_S
     ap = argparse.ArgumentParser()
     ap.add_argument("input", help=".timeline.json file, or a folder with --all")
@@ -3430,6 +3454,8 @@ def main():
                 return rel, stem, r, None
             except Exception as e:
                 return rel, stem, None, e
+            finally:
+                end_session()
 
         # Crosslink: the time goes into the engine's own processes, so threads are enough.
         from concurrent.futures import ThreadPoolExecutor
@@ -3576,6 +3602,13 @@ def main():
         print("verify:", json.dumps(r.get("verify")))
     print("script: {}".format(out_path))
     return 0
+
+
+def main():
+    try:
+        return _main()
+    finally:
+        close_all_sessions()
 
 
 if __name__ == "__main__":
