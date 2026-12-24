@@ -947,6 +947,13 @@ def emit_thread(step, out, ctx):
     return {"faces": len(faces), "designation": designation}
 
 
+def emit_cut_paste_body(step, out, ctx):
+    x = _x(step)
+    if not (x.get("inputs") or {}).get("sourceBody"):
+        raise Skip("cut/paste body has no recorded source body")
+    return emit_state_step(step, out, ctx)
+
+
 def emit_offset_faces(step, out, ctx):
     pts = step.get("face_points")
     # Crosslink 2026-11-15: prefer the faces read before the step. The older points lie on the
@@ -2573,7 +2580,11 @@ HANDLERS = {
     "Occurrence": emit_occurrence,
     "BaseFeature": emit_state_step,
     "DeriveFeature": emit_state_step,
+<<<<<<< HEAD
     "ThreadFeature": emit_thread,
+=======
+    "CutPasteBody": emit_cut_paste_body,
+>>>>>>> refs/remotes/upstream/pr/21
     "ConstructionPlane": emit_carried,
     "ConstructionAxis": emit_carried,
     "ConstructionPoint": emit_carried,

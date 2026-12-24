@@ -170,6 +170,7 @@ def case_constrained_sketch():
 
 
 <<<<<<< HEAD
+<<<<<<< HEAD
 def case_dimensionless_parameter():
     """A plain count parameter (Fusion's unit "") must not default to a length when it is
     mixed with an explicit length in one formula: the result must still come out as a length.
@@ -454,6 +455,23 @@ def case_thread_cosmetic():
                "faces": [face], "bodies": [body], "body_count": 1, "face_count": 1}}])
     return doc, math.pi * radius * radius * height, 3
 
+def case_cut_paste():
+    body = {"name": "Body1", "solid": True, "faces": 6, "volume_mm3": 1000.0,
+            "area_mm2": 600.0, "bbox_mm": [[0, 0, 0], [10, 10, 10]]}
+    doc = design("CutPasteState", [], [
+        {"index": 0, "name": "Sketch1", "entity": "Sketch", "suppressed": False,
+         "sketch": sketch_rect(10, 10)},
+        {"index": 1, "name": "Extrude1", "entity": "ExtrudeFeature", "suppressed": False,
+         "distance": {"expression": "10 mm", "value_mm": 10}, "operation": "3",
+         "profiles": [{"sketch": "Sketch1", "point": [5, 5], "area_mm2": 100}],
+         "bodies_after": [body]},
+        {"index": 2, "name": "CutPaste1", "entity": "CutPasteBody", "suppressed": False,
+         "x": {"props": {"type": "CutPasteBody", "name": "CutPaste1"},
+               "inputs": {"sourceBody": {"_": "list", "items": [{"_": "body", "body": body}]}}},
+         "state_step": {"scope": "changed", "bodies": ["Body1"],
+                        "file": "CutPasteSource.step"}}])
+    return doc, 2000.0, 3
+
 
 CASES = [case_rounded_plate, case_chamfered_block, case_shelled_box,
          case_parametric_rebuild, case_negative_controls,
@@ -462,11 +480,29 @@ CASES = [case_rounded_plate, case_chamfered_block, case_shelled_box,
          case_fillet_radius_rescue, case_symmetric_extrude, case_consumed_body_target
          , case_through_all_cut
          , case_thread_cosmetic
+         , case_cut_paste
         ]
 
 
 def run(cmd):
     return subprocess.run(cmd, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=300)
+
+
+def ensure_cut_paste_source():
+    path = os.path.join(HERE, "CutPasteSource.step")
+    if os.path.exists(path):
+        return
+    script = os.path.join(HERE, "_cut_paste_source.json")
+    commands = [
+        {"command": "solid.box", "params": {"length": 10, "width": 10, "height": 10,
+                                             "corner": [50, 0, 0]}},
+        {"command": "file.export_step", "params": {"path": path}},
+    ]
+    with open(script, "w", encoding="utf-8") as fh:
+        json.dump({"commands": commands}, fh)
+    result = run([CLI, "run", script, "--quiet"])
+    if result.returncode != 0 or not os.path.exists(path):
+        raise RuntimeError("could not generate CutPasteSource.step: " + (result.stderr or result.stdout))
 
 
 def measure(path):
@@ -508,6 +544,7 @@ def check_stale_sc_not_served_as_current():
 def main():
     if not os.path.exists(CLI):
         sys.exit("solidcraft-cli not found at " + CLI)
+    ensure_cut_paste_source()
 
     print("{:<20} {:>14} {:>14} {:>10}  {}".format(
         "case", "expected", "built", "drift", "result"))
