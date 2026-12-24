@@ -306,10 +306,49 @@ def case_same_name_targets():
     return doc, 1700.0, 4, [700.0, 1000.0]
 
 
+def case_fillet_radius_rescue():
+    """A rolling-ball fillet whose chain would need to consume a whole face outright is refused
+    by SolidCraft's kernel, which names the largest radius that does fit ("it builds at a radius
+    of X mm"). Dropping the whole step instead of retrying at that radius leaves the body bigger
+    than Fusion's there, which a later face-picked feature measures from and can silently
+    overcut it -- cascading, growing, through everything built on that body since.
+
+    Crosslink: a real design's Fillet3, rounding the full perimeter of a thin plate's step where
+    it meets a much taller wall, at radius = exactly half the plate's thickness, failed this way;
+    two features later (not this one), the body it should have trimmed was still its full,
+    unfilleted size, and the divergence first became visible only there, far from the fillet that
+    actually caused it.
+
+    The expected volume is taken from one trusted build at the engine's own reported radius: a
+    rolling-ball blend wrapped around a step like this one has no simple closed form to check it
+    against by hand, the way a plain straight-edge fillet's does. ``expected_steps`` is the real
+    check that the retry happened at all -- it only reaches 5 if the fillet comes back translated
+    rather than dropped.
+    """
+    doc = design("FilletRadiusRescue", [], [
+        {"index": 0, "name": "Sketch1", "entity": "Sketch", "suppressed": False,
+         "sketch": sketch_rect(20, 15, "Sketch1", 0, 0)},
+        {"index": 1, "name": "Extrude1", "entity": "ExtrudeFeature", "suppressed": False,
+         "distance": {"expression": "4 mm", "value_mm": 4.0}, "operation": "3",
+         "profiles": [{"sketch": "Sketch1", "point": [10, 7.5], "area_mm2": 300.0}]},
+        {"index": 2, "name": "Sketch2", "entity": "Sketch", "suppressed": False,
+         "sketch": sketch_rect(4, 15, "Sketch2", -4, 0)},
+        {"index": 3, "name": "Extrude2", "entity": "ExtrudeFeature", "suppressed": False,
+         "distance": {"expression": "20 mm", "value_mm": 20.0}, "operation": "0",
+         "profiles": [{"sketch": "Sketch2", "point": [-2, 7.5], "area_mm2": 60.0}]},
+        {"index": 4, "name": "Fillet1", "entity": "FilletFeature", "suppressed": False,
+         "radius": {"expression": "2 mm", "value_mm": 2.0}, "edge_count": 9,
+         "edge_points": [
+             [-4, 7.5, 0], [10, 0, 0], [10, 0, 4], [20, 7.5, 0], [20, 7.5, 4],
+             [20, 0, 2], [10, 15, 0], [10, 15, 4], [20, 15, 2]]}])
+    return doc, 2286.959908214413, 5
+
+
 CASES = [case_rounded_plate, case_chamfered_block, case_shelled_box,
          case_parametric_rebuild, case_negative_controls,
          case_constrained_sketch, case_dimensionless_parameter,
-         case_extrude_targets, case_sketch_naming_drift, case_same_name_targets]
+         case_extrude_targets, case_sketch_naming_drift, case_same_name_targets,
+         case_fillet_radius_rescue]
 
 
 def run(cmd):

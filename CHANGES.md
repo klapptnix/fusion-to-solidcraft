@@ -118,6 +118,12 @@ Which designs are read:
   ever stood for whichever was paired last. The total volume can still come out close to right
   even when the growth lands on the wrong one, so only checking each body's own volume catches
   it (`golden/run_golden.py`: `SameNameTargets`).
+- A constant-radius fillet SolidCraft refuses because it would consume a whole face outright is
+  now retried once at the radius the engine's own refusal names as the largest that fits, instead
+  of being dropped. Dropped, it left that edge unrounded and its face bigger than Fusion's there;
+  a later face-picked feature measuring from that face then silently took too much, and the error
+  only became visible several steps further on, far from the fillet that actually caused it
+  (`golden/run_golden.py`: `FilletRadiusRescue`).
 - Writes `state-wanted.json` (what the next extraction should fetch) after every run.
 - `--jobs`, `--verify-timeout` and an automatic second try of designs that ran out of time.
 - A later run builds only designs whose input changed since the last one (`--full` builds all).

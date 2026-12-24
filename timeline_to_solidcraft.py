@@ -2661,6 +2661,28 @@ def translate(doc, with_constraints=False, cli=None):
         # the script as a whole still builds.
         if cli and rec.get("status") == "translated" and len(cmds) > mark:
             built, err = lockstep(cli, cmds)
+            if err and kind == "FilletFeature":
+                # Crosslink 2026-12-11: a rolling-ball fillet that would consume a whole face is
+                # refused, but names the largest radius that does fit ("it builds at a radius of
+                # X mm"). Dropping the whole step instead leaves the face unrounded and bigger
+                # than Fusion's, which a later face-picked feature measures from; the error then
+                # cascades, growing, through everything built on that body since (Crosslink
+                # 2026-12-11: Extrude58 of a real design diverged two features after exactly this
+                # fillet failed, far from the fillet itself). Retrying once at the reported radius
+                # recovers a visually negligible approximation instead of that cascade.
+                m = re.search(r"step (\d+) \(solid\.fillet\):.*builds at a radius of ([\d.]+) ?mm",
+                               err)
+                if m and 1 <= int(m.group(1)) <= len(cmds):
+                    idx = int(m.group(1)) - 1
+                    retry_cmds = list(cmds)
+                    retry_cmds[idx] = dict(retry_cmds[idx],
+                                           params=dict(retry_cmds[idx]["params"],
+                                                       radius=float(m.group(2))))
+                    retried, retry_err = lockstep(cli, retry_cmds)
+                    if not retry_err:
+                        cmds[:] = retry_cmds
+                        built, err = retried, None
+                        rec["radius_reduced_to_mm"] = float(m.group(2))
             if err:
                 del cmds[mark:]
                 rec.update(status="build-failed", reason=err)
