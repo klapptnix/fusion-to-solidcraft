@@ -128,6 +128,11 @@ Which designs are read:
   what each side measures, same as typed into its dialog, but the engine's default instead reads
   that number as the total thickness and splits it in half between the two sides, quietly halving
   the solid (`golden/run_golden.py`: `SymmetricExtrude`).
+- A join/cut/intersect's explicit `targets` now also includes a body that Fusion's own
+  participant list never named but that `bodies_after` shows the step consumed anyway: a join
+  whose new volume reaches a second body absorbs it, named there or not, and restricting the
+  rebuild to just the named one leaves that second body apart, forgotten for the rest of the
+  design (`golden/run_golden.py`: `ConsumedBodyTarget`).
 - Writes `state-wanted.json` (what the next extraction should fetch) after every run.
 - `--jobs`, `--verify-timeout` and an automatic second try of designs that ran out of time.
 - A later run builds only designs whose input changed since the last one (`--full` builds all).

@@ -701,6 +701,22 @@ def _set_targets(params, step, ctx):
                     got = pr[0]
         if got and got not in targets:
             targets.append(got)
+    # Crosslink 2026-12-11: Fusion's own participant list names only the body a Join From Face
+    # or Join From Sketch started on; a join whose new volume also reaches another body, not
+    # named there, still absorbs it -- that other body is simply gone from `bodies_after`. Left
+    # out of `targets`, our rebuild's explicit list stops short of it, and it sits apart,
+    # forgotten, for the rest of the design (a real design's Extrude22, a hinge pin's knuckle,
+    # left three of its four repeats this way, each an untouched body of its own ever after).
+    # Only once `targets` already restricts the join to a named participant: with none named at
+    # all, the engine's own default -- every body the new volume touches -- is already right.
+    if targets:
+        after_names = {b.get("name") for b in step.get("bodies_after") or []}
+        for i, fbody in enumerate(fusion_bodies):
+            if fbody.get("name") in after_names or i >= len(pairs):
+                continue
+            for g in pairs[i] or []:
+                if g and g not in targets:
+                    targets.append(g)
     if targets:
         params["targets"] = targets
 

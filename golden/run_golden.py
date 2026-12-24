@@ -362,11 +362,56 @@ def case_symmetric_extrude():
     return doc, W * H * D * 2, 2
 
 
+def case_consumed_body_target():
+    """Fusion's own participant list names only the body a join started on, a Join From Face's
+    or Join From Sketch's; a join whose new volume also reaches a second body, never named
+    there, still absorbs it -- that second body is simply gone from `bodies_after`. Restricting
+    the rebuild's join to just the named participant leaves that second body apart, untouched,
+    forgotten for the rest of the design, even though its own volume (and everything built on
+    it since) belongs with the first body now.
+
+    Crosslink: a real design's Extrude22, a hinge pin's knuckle repeated four times, named only
+    one repeat as its participant; the other three, each its own body after the revolve before
+    it, were never named again anywhere and stayed apart, 1.22 % short on the one body Fusion
+    actually built.
+    """
+    doc = design("ConsumedBodyTarget", [], [
+        {"index": 0, "name": "SketchA", "entity": "Sketch", "suppressed": False,
+         "sketch": sketch_rect(10, 10, "SketchA", 0, 0)},
+        {"index": 1, "name": "Extrude1", "entity": "ExtrudeFeature", "suppressed": False,
+         "distance": {"expression": "5 mm", "value_mm": 5.0}, "operation": "3",
+         "profiles": [{"sketch": "SketchA", "point": [5, 5], "area_mm2": 100.0}],
+         "bodies_after": [
+             {"name": "Anchor", "solid": True, "volume_mm3": 500.0,
+              "bbox_mm": [[0, 0, 0], [10, 10, 5]]}]},
+        {"index": 2, "name": "SketchB", "entity": "Sketch", "suppressed": False,
+         "sketch": sketch_rect(10, 10, "SketchB", 20, 0)},
+        {"index": 3, "name": "Extrude2", "entity": "ExtrudeFeature", "suppressed": False,
+         "distance": {"expression": "5 mm", "value_mm": 5.0}, "operation": "3",
+         "profiles": [{"sketch": "SketchB", "point": [25, 5], "area_mm2": 100.0}],
+         "bodies_after": [
+             {"name": "Anchor", "solid": True, "volume_mm3": 500.0,
+              "bbox_mm": [[0, 0, 0], [10, 10, 5]]},
+             {"name": "Extra", "solid": True, "volume_mm3": 500.0,
+              "bbox_mm": [[20, 0, 0], [30, 10, 5]]}]},
+        {"index": 4, "name": "SketchBridge", "entity": "Sketch", "suppressed": False,
+         "sketch": sketch_rect(30, 10, "SketchBridge", 0, 0)},
+        {"index": 5, "name": "Extrude3", "entity": "ExtrudeFeature", "suppressed": False,
+         "distance": {"expression": "5 mm", "value_mm": 5.0}, "operation": "0",
+         "profiles": [{"sketch": "SketchBridge", "point": [15, 5], "area_mm2": 300.0}],
+         "x": {"bodies": [
+             {"name": "Anchor", "volume_mm3": 1500.0, "bbox_mm": [[0, 0, 0], [30, 10, 5]]}]},
+         "bodies_after": [
+             {"name": "Anchor", "solid": True, "volume_mm3": 1500.0,
+              "bbox_mm": [[0, 0, 0], [30, 10, 5]]}]}])
+    return doc, 1500.0, 6, [1500.0]
+
+
 CASES = [case_rounded_plate, case_chamfered_block, case_shelled_box,
          case_parametric_rebuild, case_negative_controls,
          case_constrained_sketch, case_dimensionless_parameter,
          case_extrude_targets, case_sketch_naming_drift, case_same_name_targets,
-         case_fillet_radius_rescue, case_symmetric_extrude]
+         case_fillet_radius_rescue, case_symmetric_extrude, case_consumed_body_target]
 
 
 def run(cmd):
