@@ -169,8 +169,6 @@ def case_constrained_sketch():
     return doc, W * H * T, 2
 
 
-<<<<<<< HEAD
-<<<<<<< HEAD
 def case_dimensionless_parameter():
     """A plain count parameter (Fusion's unit "") must not default to a length when it is
     mixed with an explicit length in one formula: the result must still come out as a length.
@@ -473,6 +471,23 @@ def case_cut_paste():
     return doc, 2000.0, 3
 
 
+def case_snapshot():
+    W, H, T = 30.0, 20.0, 8.0
+    body = {"name": "Body1", "solid": True, "faces": 6,
+            "volume_mm3": W * H * T, "area_mm2": 2 * (W * H + W * T + H * T),
+            "bbox_mm": [[0, 0, 0], [W, H, T]]}
+    doc = design("SnapshotCarried", [], [
+        {"index": 0, "name": "Sketch1", "entity": "Sketch", "suppressed": False,
+         "sketch": sketch_rect(W, H)},
+        {"index": 1, "name": "Extrude1", "entity": "ExtrudeFeature", "suppressed": False,
+         "distance": {"expression": "8 mm", "value_mm": T}, "operation": "3",
+         "profiles": [{"sketch": "Sketch1", "point": [W / 2, H / 2], "area_mm2": W * H}],
+         "bodies_after": [body]},
+        {"index": 2, "name": "Snapshot1", "entity": "Snapshot", "suppressed": False,
+         "bodies_after": [body], "x": {"props": {"type": "Snapshot", "name": "Snapshot1"}}}])
+    return doc, W * H * T, 3
+
+
 CASES = [case_rounded_plate, case_chamfered_block, case_shelled_box,
          case_parametric_rebuild, case_negative_controls,
          case_constrained_sketch, case_dimensionless_parameter,
@@ -481,6 +496,7 @@ CASES = [case_rounded_plate, case_chamfered_block, case_shelled_box,
          , case_through_all_cut
          , case_thread_cosmetic
          , case_cut_paste
+         , case_snapshot]
         ]
 
 

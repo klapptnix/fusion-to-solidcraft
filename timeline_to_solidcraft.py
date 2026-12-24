@@ -906,6 +906,7 @@ def emit_revolve(step, out, ctx):
     return {"axis": name}
 
 
+<<<<<<< HEAD
 def _flag(value):
     if isinstance(value, str):
         return value.strip().lower() in ("true", "1", "yes")
@@ -952,6 +953,20 @@ def emit_cut_paste_body(step, out, ctx):
     if not (x.get("inputs") or {}).get("sourceBody"):
         raise Skip("cut/paste body has no recorded source body")
     return emit_state_step(step, out, ctx)
+
+
+def emit_snapshot(step, out, ctx):
+    after = step.get("bodies_after")
+    previous = ctx.get("fusion_bodies")
+    if isinstance(after, list) and previous is not None:
+        same = len(after) == len(previous) and all(
+            a.get("name") == b.get("name") and _sig(a) == _sig(b)
+            for a, b in zip(after, previous))
+        if same:
+            return {"carried": True}
+    if (step.get("state_step") or {}).get("file"):
+        return emit_state_step(step, out, ctx)
+    raise Skip("snapshot has no matching preceding state or exported state")
 
 
 def emit_offset_faces(step, out, ctx):
@@ -2580,11 +2595,9 @@ HANDLERS = {
     "Occurrence": emit_occurrence,
     "BaseFeature": emit_state_step,
     "DeriveFeature": emit_state_step,
-<<<<<<< HEAD
     "ThreadFeature": emit_thread,
-=======
     "CutPasteBody": emit_cut_paste_body,
->>>>>>> refs/remotes/upstream/pr/21
+    "Snapshot": emit_snapshot,
     "ConstructionPlane": emit_carried,
     "ConstructionAxis": emit_carried,
     "ConstructionPoint": emit_carried,
