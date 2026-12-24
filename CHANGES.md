@@ -107,6 +107,11 @@ Which designs are read:
   only touches those; without it, the engine joined every body the new volume happened to touch, merging bodies
   Fusion kept separate (`golden/run_golden.py`: `ExtrudeTargets`).
 - Bodies end up in the components Fusion had them in, with Fusion's body names.
+- A sketch's name in SolidCraft is now read back from the engine after it is confirmed built, not assumed from how
+  many `sketch.create` calls this script itself issued. A face-picked extrude can make SolidCraft create a sketch
+  of its own that the script never asked for; from there every later sketch's assumed name was one or more off,
+  and a later feature's profile picks silently landed on a stranger's sketch instead of its own
+  (`golden/run_golden.py`: `SketchNamingDrift`).
 - Writes `state-wanted.json` (what the next extraction should fetch) after every run.
 - `--jobs`, `--verify-timeout` and an automatic second try of designs that ran out of time.
 - A later run builds only designs whose input changed since the last one (`--full` builds all).

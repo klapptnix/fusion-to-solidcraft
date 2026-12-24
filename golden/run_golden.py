@@ -217,10 +217,48 @@ def case_extrude_targets():
     return doc, 4500.0, 6
 
 
+def case_sketch_naming_drift():
+    """A feature that picks a face, not a named sketch, can make SolidCraft create a sketch of
+    its own; a later Fusion sketch must still be found by what the engine actually calls it, not
+    by counting the sketch.create calls this script itself issued.
+
+    Crosslink: a real design's face-picked Press Pull extrude left such a sketch behind, which
+    silently shifted every later sketch's assumed name by one; a later feature then read its
+    profile from the wrong sketch and built a different, wrong shape without ever failing to
+    translate.
+    """
+    doc = design("SketchNamingDrift", [], [
+        {"index": 0, "name": "Sketch1", "entity": "Sketch", "suppressed": False,
+         "sketch": sketch_rect(20, 20)},
+        {"index": 1, "name": "Extrude1", "entity": "ExtrudeFeature", "suppressed": False,
+         "distance": {"expression": "10 mm", "value_mm": 10.0}, "operation": "3",
+         "profiles": [{"sketch": "Sketch1", "point": [10, 10], "area_mm2": 400.0}],
+         "bodies_after": [
+             {"name": "Anchor", "solid": True, "volume_mm3": 4000.0,
+              "bbox_mm": [[0, 0, 0], [20, 20, 10]]}]},
+        {"index": 2, "name": "FaceCut", "entity": "ExtrudeFeature", "suppressed": False,
+         "distance": {"expression": "-2 mm", "value_mm": -2.0}, "operation": "1",
+         "profile_count": 1, "profile_faces": [{"point": [0, 10, 5], "body": "Anchor"}],
+         "bodies_after": [
+             {"name": "Anchor", "solid": True, "volume_mm3": 3600.0,
+              "bbox_mm": [[2, 0, 0], [20, 20, 10]]}]},
+        {"index": 3, "name": "NotchSketch", "entity": "Sketch", "suppressed": False,
+         "sketch": sketch_rect(10, 10, "NotchSketch", 25, 0)},
+        {"index": 4, "name": "Extrude2", "entity": "ExtrudeFeature", "suppressed": False,
+         "distance": {"expression": "5 mm", "value_mm": 5.0}, "operation": "3",
+         "profiles": [{"sketch": "NotchSketch", "point": [30, 5], "area_mm2": 100.0}],
+         "bodies_after": [
+             {"name": "Anchor", "solid": True, "volume_mm3": 3600.0,
+              "bbox_mm": [[2, 0, 0], [20, 20, 10]]},
+             {"name": "Tab", "solid": True, "volume_mm3": 500.0,
+              "bbox_mm": [[25, 0, 0], [35, 10, 5]]}]}])
+    return doc, 4100.0, 5
+
+
 CASES = [case_rounded_plate, case_chamfered_block, case_shelled_box,
          case_parametric_rebuild, case_negative_controls,
          case_constrained_sketch, case_dimensionless_parameter,
-         case_extrude_targets]
+         case_extrude_targets, case_sketch_naming_drift]
 
 
 def run(cmd):

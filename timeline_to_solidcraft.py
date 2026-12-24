@@ -2645,6 +2645,21 @@ def translate(doc, with_constraints=False, cli=None):
                     ctx["sketches"].discard(nm)
                     (ctx.get("sc_sketch") or {}).pop(nm, None)
             else:
+                if kind == "Sketch" and (ctx.get("sc_sketch") or {}).get(
+                        (step.get("sketch") or {}).get("name")):
+                    # Crosslink 2026-12-10: the guess above counts only the sketch.create calls
+                    # this script itself issued. A face-picked extrude can make SolidCraft create
+                    # a sketch of its own that this script never asked for (seen after a Press
+                    # Pull extrude); from there on every guessed name is one or more off, and a
+                    # later feature's profile picks land on a stranger's sketch instead of its
+                    # own. Ask the engine what it actually just called this one.
+                    nm = (step.get("sketch") or {}).get("name")
+                    real, err = _cli_json(cli, ["eval"], cmds)
+                    sks = (real or {}).get("sketches") or []
+                    if not err and sks:
+                        newest = max(sks, key=lambda s: s.get("id", -1))
+                        if newest.get("name") and newest["name"] != ctx["sc_sketch"][nm]:
+                            ctx["sc_sketch"][nm] = newest["name"]
                 # Which of the rebuild's features this step became: a later pattern names them.
                 tl = lockstep_timeline.get(threading.get_ident()) or []
                 seen = ctx.setdefault("sc_tl_len", 0)
