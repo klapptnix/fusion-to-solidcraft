@@ -169,6 +169,7 @@ def case_constrained_sketch():
     return doc, W * H * T, 2
 
 
+<<<<<<< HEAD
 def case_dimensionless_parameter():
     """A plain count parameter (Fusion's unit "") must not default to a length when it is
     mixed with an explicit length in one formula: the result must still come out as a length.
@@ -424,6 +425,35 @@ def case_consumed_body_target():
               "bbox_mm": [[0, 0, 0], [30, 10, 5]]}]}])
     return doc, 1500.0, 6, [1500.0]
 
+def case_thread_cosmetic():
+    radius, height = 3.0, 20.0
+    body = {"name": "Body1", "solid": True, "faces": 3,
+            "volume_mm3": math.pi * radius * radius * height,
+            "area_mm2": 2 * math.pi * radius * height + 2 * math.pi * radius * radius,
+            "bbox_mm": [[-radius, -radius, 0], [radius, radius, height]]}
+    face = {"surface": {"type": "Cylinder", "origin": [0, 0, 0],
+                        "axis": [0, 0, 1], "radius_mm": radius},
+            "point": [radius, 0, height / 2], "body": "Body1"}
+    doc = design("ThreadCosmetic", [], [
+        {"index": 0, "name": "Sketch1", "entity": "Sketch", "suppressed": False,
+         "sketch": {"name": "Sketch1", "plane": {"name": "XY"},
+                    "curves": [{"type": "circle", "construction": False,
+                                "center": [0, 0], "radius_mm": radius}],
+                    "constraints": [], "dimensions": [], "profile_count": 1}},
+        {"index": 1, "name": "Extrude1", "entity": "ExtrudeFeature", "suppressed": False,
+         "distance": {"expression": "20 mm", "value_mm": height}, "operation": "3",
+         "profiles": [{"sketch": "Sketch1", "point": [0, 0],
+                       "area_mm2": math.pi * radius * radius}],
+         "bodies_after": [body]},
+        {"index": 2, "name": "Thread1", "entity": "ThreadFeature", "suppressed": False,
+         "thread": {"full_length": "True", "designation": "M6x1", "class": "6g"},
+         "bodies_after": [body],
+         "x": {"props": {"type": "ThreadFeature", "isModeled": False,
+                         "isRightHanded": True, "isFullLength": True,
+                         "threadInfo": {"threadDesignation": "M6x1", "threadClass": "6g"}},
+               "faces": [face], "bodies": [body], "body_count": 1, "face_count": 1}}])
+    return doc, math.pi * radius * radius * height, 3
+
 
 CASES = [case_rounded_plate, case_chamfered_block, case_shelled_box,
          case_parametric_rebuild, case_negative_controls,
@@ -431,6 +461,7 @@ CASES = [case_rounded_plate, case_chamfered_block, case_shelled_box,
          case_extrude_targets, case_sketch_naming_drift, case_same_name_targets,
          case_fillet_radius_rescue, case_symmetric_extrude, case_consumed_body_target
          , case_through_all_cut
+         , case_thread_cosmetic
         ]
 
 

@@ -94,6 +94,7 @@ Which designs are read:
   and closes remaining sessions when translation exits.
 - Starts POSIX CLI sessions in their own process group and kills that group during session cleanup.
 - Supports Fusion's Through-All extrusion extent, including cuts that have no distance or target expression.
+- Translates full-length cosmetic and modeled threads when a cylindrical face and thread designation are recorded; partial threads remain frozen.
 - Profile picks: the right sketch point for sketches off the XY plane, and profiles matched to SolidCraft's own
   regions by area and centroid.
 - Many more features: Box, Cylinder, Sphere, Move, Combine, Hole (simple, counterbore, countersink, clearance,
