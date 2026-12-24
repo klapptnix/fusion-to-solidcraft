@@ -90,7 +90,6 @@ Which designs are read:
 
 - Builds each step in an open SolidCraft session (`solidcraft-cli mcp --headless`) and compares the rebuilt bodies
   with Fusion's after every step (lockstep); a step the engine refuses is taken out so the rest still builds.
-<<<<<<< HEAD
 - Closes the whole SolidCraft subprocess tree on Windows with `taskkill /T /F`, makes session cleanup idempotent,
   and closes remaining sessions when translation exits.
 - Starts POSIX CLI sessions in their own process group and kills that group during session cleanup.

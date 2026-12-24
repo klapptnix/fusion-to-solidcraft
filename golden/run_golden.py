@@ -126,8 +126,6 @@ def case_negative_controls():
     return doc, W * H * 10.0, 2  # only sketch+extrude should translate
 
 
-
-<<<<<<< HEAD
 def case_through_all_cut():
     """Fusion's "Through all" extent: no distance and no target, the extrude runs on through
     every body -- the engine's through_all, here as a cut of a rectangular hole."""
@@ -144,7 +142,8 @@ def case_through_all_cut():
          "extent_definition": "ThroughAllExtentDefinition", "operation": "1",
          "profiles": [{"sketch": "Sketch2", "point": [20.0, 10.0], "area_mm2": w * h}]}])
     return doc, W * H * T - w * h * T, 4
-=======
+
+
 def case_unreadable_profiles():
     W, H, T = 10.0, 10.0, 5.0
     body = {"name": "Body1", "component": "Root", "solid": True, "faces": 6,
@@ -178,7 +177,6 @@ def case_unreadable_profiles():
          "distance": {"expression": "5 mm", "value_mm": T}, "operation": "3",
          "profiles": duplicate_profiles, "bodies_after": [body]}])
     return doc, W * H * T, 4
->>>>>>> refs/remotes/upstream/pr/26
 
 
 def case_constrained_sketch():
