@@ -97,6 +97,7 @@ Which designs are read:
 - Translates full-length cosmetic and modeled threads when a cylindrical face and thread designation are recorded; partial threads remain frozen.
 - Uses exported state for Cut/Paste Body when the timeline records the source body but no transform mapping.
 - Carries Snapshots forward when their bodies match the preceding state, with exported-state fallback otherwise.
+- Translates perpendicular sketch- and edge-path sweeps, including the curve/profile helpers they require and conservative rejection of unsupported sweep options.
 - Profile picks: the right sketch point for sketches off the XY plane, and profiles matched to SolidCraft's own
   regions by area and centroid.
 - Many more features: Box, Cylinder, Sphere, Move, Combine, Hole (simple, counterbore, countersink, clearance,
