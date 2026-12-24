@@ -255,10 +255,61 @@ def case_sketch_naming_drift():
     return doc, 4100.0, 5
 
 
+def _sketch_two_rects(name, a, b):
+    """A sketch of two disjoint rectangles, (x0, y0, w, h) each -- one Fusion sketch feeding a
+    multi-profile "new body" extrude that leaves two separate bodies of one name."""
+    curves = []
+    for x0, y0, w, h in (a, b):
+        c = [[x0, y0], [x0 + w, y0], [x0 + w, y0 + h], [x0, y0 + h]]
+        curves += [{"type": "line", "construction": False,
+                    "start": c[i], "end": c[(i + 1) % 4]} for i in range(4)]
+    return {"name": name, "plane": {"name": "XY", "kind": "ConstructionPlane"},
+            "curves": curves, "constraints": [], "dimensions": [], "profile_count": 2}
+
+
+def case_same_name_targets():
+    """A multi-profile "new body" extrude can leave two Fusion bodies sharing one name (Fusion
+    does not rename either). A later join must still land on the one Fusion actually joined
+    with, found by this step's own recorded participant, not by name alone -- two bodies of one
+    name collapse to a single dict entry, "whichever was paired last".
+
+    Crosslink: a real design's Extrude21 (a join) grew the wrong one of two bodies both named
+    "Top Cover"; the total volume came out close to right regardless, since the growth just
+    landed on a different body than it should have -- only checking each body's own volume
+    catches it.
+    """
+    doc = design("SameNameTargets", [], [
+        {"index": 0, "name": "SketchAB", "entity": "Sketch", "suppressed": False,
+         "sketch": _sketch_two_rects("SketchAB", (0, 0, 10, 10), (20, 0, 10, 20))},
+        {"index": 1, "name": "Extrude1", "entity": "ExtrudeFeature", "suppressed": False,
+         "distance": {"expression": "5 mm", "value_mm": 5.0}, "operation": "3",
+         "profiles": [
+             {"sketch": "SketchAB", "point": [5, 5], "area_mm2": 100.0},
+             {"sketch": "SketchAB", "point": [25, 10], "area_mm2": 200.0}],
+         "bodies_after": [
+             {"name": "Lid", "solid": True, "volume_mm3": 500.0,
+              "bbox_mm": [[0, 0, 0], [10, 10, 5]]},
+             {"name": "Lid", "solid": True, "volume_mm3": 1000.0,
+              "bbox_mm": [[20, 0, 0], [30, 20, 5]]}]},
+        {"index": 2, "name": "SketchC", "entity": "Sketch", "suppressed": False,
+         "sketch": sketch_rect(10, 10, "SketchC", 0, -10)},
+        {"index": 3, "name": "Extrude2", "entity": "ExtrudeFeature", "suppressed": False,
+         "distance": {"expression": "2 mm", "value_mm": 2.0}, "operation": "0",
+         "profiles": [{"sketch": "SketchC", "point": [5, -5], "area_mm2": 100.0}],
+         "x": {"bodies": [
+             {"name": "Lid", "volume_mm3": 700.0, "bbox_mm": [[0, -10, 0], [10, 10, 5]]}]},
+         "bodies_after": [
+             {"name": "Lid", "solid": True, "volume_mm3": 700.0,
+              "bbox_mm": [[0, -10, 0], [10, 10, 5]]},
+             {"name": "Lid", "solid": True, "volume_mm3": 1000.0,
+              "bbox_mm": [[20, 0, 0], [30, 20, 5]]}]}])
+    return doc, 1700.0, 4, [700.0, 1000.0]
+
+
 CASES = [case_rounded_plate, case_chamfered_block, case_shelled_box,
          case_parametric_rebuild, case_negative_controls,
          case_constrained_sketch, case_dimensionless_parameter,
-         case_extrude_targets, case_sketch_naming_drift]
+         case_extrude_targets, case_sketch_naming_drift, case_same_name_targets]
 
 
 def run(cmd):
@@ -284,7 +335,9 @@ def main():
 
     failures = []
     for fn in CASES:
-        doc, expected_vol, expected_steps = fn()
+        result = fn()
+        doc, expected_vol, expected_steps = result[:3]
+        expected_bodies = result[3] if len(result) > 3 else None
         name = doc["name"]
         tj = os.path.join(HERE, name + ".timeline.json")
         sj = os.path.join(HERE, name + ".json")
@@ -318,6 +371,17 @@ def main():
         ok = drift <= TOL
         if not ok:
             failures.append((name, "volume drift {:.3e} over tolerance".format(drift)))
+        # The total can come out right while two bodies traded volume between them (a join or
+        # cut landed on the wrong one of two Fusion bodies sharing a name): check each body's
+        # own volume where a case cares, since the total alone would not catch that.
+        if expected_bodies is not None:
+            got_vols = sorted(b.get("volume_mm3") or 0.0 for b in d.get("bodies") or [])
+            want_vols = sorted(expected_bodies)
+            same = len(got_vols) == len(want_vols) and all(
+                abs(g - w) <= max(TOL * abs(w), 1e-6) for g, w in zip(got_vols, want_vols))
+            if not same:
+                ok = False
+                failures.append((name, "bodies {} mm3, expected {} mm3".format(got_vols, want_vols)))
         print("{:<20} {:>14.4f} {:>14.4f} {:>10.2e}  {}".format(
             name, expected_vol, got, drift, "pass" if ok else "FAIL"))
 

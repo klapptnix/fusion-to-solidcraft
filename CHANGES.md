@@ -112,6 +112,12 @@ Which designs are read:
   of its own that the script never asked for; from there every later sketch's assumed name was one or more off,
   and a later feature's profile picks silently landed on a stranger's sketch instead of its own
   (`golden/run_golden.py`: `SketchNamingDrift`).
+- A join/cut/intersect that Fusion recorded against one of two bodies sharing a name (a split
+  that left "Top Cover" and "Top Cover") now lands on the one it actually named, found by that
+  participant's own volume after the step, not by name alone -- a name shared by two bodies only
+  ever stood for whichever was paired last. The total volume can still come out close to right
+  even when the growth lands on the wrong one, so only checking each body's own volume catches
+  it (`golden/run_golden.py`: `SameNameTargets`).
 - Writes `state-wanted.json` (what the next extraction should fetch) after every run.
 - `--jobs`, `--verify-timeout` and an automatic second try of designs that ran out of time.
 - A later run builds only designs whose input changed since the last one (`--full` builds all).

@@ -659,15 +659,40 @@ def _set_targets(params, step, ctx):
         return
     x = step.get("x") or {}
     bs = x.get("bodies") or []
-    fusion_names = {b.get("name") for b in ctx.get("fusion_bodies") or []}
+    fusion_bodies = ctx.get("fusion_bodies") or []
+    fusion_names = {b.get("name") for b in fusion_bodies}
     names = ctx.get("names") or {}
+    pairs = getattr(names, "pairs", None) or []
     groups = ctx.get("groups") or {}
+    after_by_name = {}
+    for b in step.get("bodies_after") or []:
+        after_by_name.setdefault(b.get("name"), []).append(b)
+    before_by_name = {}
+    for i, fb in enumerate(fusion_bodies):
+        before_by_name.setdefault(fb.get("name"), []).append(i)
     targets = []
     for b in bs:
         name = b.get("name")
         if not name or name in groups or name not in fusion_names:
             continue
         got = names.get(name)
+        before = before_by_name.get(name) or []
+        if len(before) > 1:
+            # Fusion can have two bodies of one name (a split leaves "Top Cover" and "Top
+            # Cover"); `names[name]` then stands for whichever was paired last, which is not
+            # always the one this step names. `x.bodies` carries this participant's own volume
+            # after the step, which matches one entry of `bodies_after`'s own same-named group
+            # at the same position its body holds among Fusion's bodies before the step
+            # (Crosslink 2026-12-10: Extrude21 of a real design joined into the wrong one).
+            after = after_by_name.get(name) or []
+            bv = b.get("volume_mm3")
+            k = next((j for j, ab in enumerate(after)
+                      if bv is not None and ab.get("volume_mm3") is not None
+                      and abs(ab["volume_mm3"] - bv) <= max(1e-6, 1e-6 * abs(bv))), None)
+            if k is not None and k < len(before):
+                pr = pairs[before[k]] if before[k] < len(pairs) else None
+                if pr:
+                    got = pr[0]
         if got and got not in targets:
             targets.append(got)
     if targets:
