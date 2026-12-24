@@ -606,7 +606,13 @@ def _emit_extrude_one(step, out, ctx):
     if t and not str(t).startswith("0"):
         params["taper"] = t
     if str(step.get("extent_type")) == "2" or step.get("is_symmetric") in (True, "True"):
+        # Crosslink 2026-12-11: a symmetric Fusion extrude's own distance is what each side
+        # measures, same as typed into the dialog -- the engine's default instead splits that
+        # one number in half between the two sides, quietly halving the solid's whole thickness.
+        # A real design's Extrude22 (the symmetric depth of a hinge knuckle) built at half its
+        # true volume this way, matched to Fusion's recorded delta only at the doubled figure.
         params["direction"] = "symmetric"
+        params["convention"] = "legacy_per_side"
     d2 = expr(step.get("distance_two"))
     if d2:
         params["distance2"] = d2

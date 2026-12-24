@@ -124,6 +124,10 @@ Which designs are read:
   a later face-picked feature measuring from that face then silently took too much, and the error
   only became visible several steps further on, far from the fillet that actually caused it
   (`golden/run_golden.py`: `FilletRadiusRescue`).
+- A symmetric extrude now passes `convention: legacy_per_side`: Fusion's own distance for one is
+  what each side measures, same as typed into its dialog, but the engine's default instead reads
+  that number as the total thickness and splits it in half between the two sides, quietly halving
+  the solid (`golden/run_golden.py`: `SymmetricExtrude`).
 - Writes `state-wanted.json` (what the next extraction should fetch) after every run.
 - `--jobs`, `--verify-timeout` and an automatic second try of designs that ran out of time.
 - A later run builds only designs whose input changed since the last one (`--full` builds all).

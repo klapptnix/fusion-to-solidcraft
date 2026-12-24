@@ -344,11 +344,29 @@ def case_fillet_radius_rescue():
     return doc, 2286.959908214413, 5
 
 
+def case_symmetric_extrude():
+    """A symmetric extrude's own distance is what each side measures, same as typed into
+    Fusion's dialog -- the engine's default instead reads it as the total thickness and splits
+    it in half between the two sides, quietly halving the solid.
+
+    Crosslink: a real design's Extrude22, a hinge knuckle's symmetric depth, built at half its
+    true volume this way; matched to Fusion's own recorded volume delta only once doubled.
+    """
+    W, H, D = 12.0, 8.0, 3.0
+    doc = design("SymmetricExtrude", [], [
+        {"index": 0, "name": "Sketch1", "entity": "Sketch", "suppressed": False,
+         "sketch": sketch_rect(W, H)},
+        {"index": 1, "name": "Extrude1", "entity": "ExtrudeFeature", "suppressed": False,
+         "distance": {"expression": "3 mm", "value_mm": D}, "operation": "3", "extent_type": "2",
+         "profiles": [{"sketch": "Sketch1", "point": [W / 2, H / 2], "area_mm2": W * H}]}])
+    return doc, W * H * D * 2, 2
+
+
 CASES = [case_rounded_plate, case_chamfered_block, case_shelled_box,
          case_parametric_rebuild, case_negative_controls,
          case_constrained_sketch, case_dimensionless_parameter,
          case_extrude_targets, case_sketch_naming_drift, case_same_name_targets,
-         case_fillet_radius_rescue]
+         case_fillet_radius_rescue, case_symmetric_extrude]
 
 
 def run(cmd):
