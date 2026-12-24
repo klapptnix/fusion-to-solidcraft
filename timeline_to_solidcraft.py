@@ -1136,7 +1136,6 @@ def emit_loft(step, out, ctx):
     out.append({"command": "solid.loft", "params": {
         "sections": emitted, "operation": op_of(step, "new")}})
     return {"sections": len(emitted)}
->>>>>>> refs/remotes/upstream/pr/25
 
 
 def emit_offset_faces(step, out, ctx):

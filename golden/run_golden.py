@@ -127,6 +127,7 @@ def case_negative_controls():
 
 
 
+<<<<<<< HEAD
 def case_through_all_cut():
     """Fusion's "Through all" extent: no distance and no target, the extrude runs on through
     every body -- the engine's through_all, here as a cut of a rectangular hole."""
@@ -143,6 +144,41 @@ def case_through_all_cut():
          "extent_definition": "ThroughAllExtentDefinition", "operation": "1",
          "profiles": [{"sketch": "Sketch2", "point": [20.0, 10.0], "area_mm2": w * h}]}])
     return doc, W * H * T - w * h * T, 4
+=======
+def case_unreadable_profiles():
+    W, H, T = 10.0, 10.0, 5.0
+    body = {"name": "Body1", "component": "Root", "solid": True, "faces": 6,
+            "volume_mm3": W * H * T, "area_mm2": 2 * W * H + 4 * W * T,
+            "bbox_mm": [[0, 0, 0], [W, H, T]]}
+    empty = {"name": "Sketch2", "plane": {"name": "XY"},
+             "curves": [{"type": "line", "construction": False, "start": [0, 0],
+                         "end": [5, 0], "token": "line2"},
+                        {"type": "ellipse", "construction": False, "center": [0, 0],
+                         "major_end": [5, 0], "minor_radius_mm": 2,
+                         "orientation_unrecorded": True, "token": "ellipse2"}],
+             "constraints": [], "dimensions": [], "profile_count": 1}
+    duplicate_profiles = [{"sketch": "Sketch3", "point": [W / 2, H / 2],
+                           "area_mm2": W * H} for _ in range(3)]
+    doc = design("UnreadableProfiles", [], [
+        {"index": 0, "name": "Sketch1", "entity": "Sketch", "suppressed": False,
+         "sketch": sketch_rect(W, H, name="Sketch1")},
+        {"index": 1, "name": "Extrude1", "entity": "ExtrudeFeature", "suppressed": False,
+         "distance": {"expression": "5 mm", "value_mm": T}, "operation": "3",
+         "profiles": [{"sketch": "Sketch1", "point": [W / 2, H / 2], "area_mm2": W * H}],
+         "bodies_after": [body]},
+        {"index": 2, "name": "Sketch2", "entity": "Sketch", "suppressed": False,
+         "sketch": empty},
+        {"index": 3, "name": "Extrude2", "entity": "ExtrudeFeature", "suppressed": False,
+         "distance": {"expression": "5 mm", "value_mm": T}, "operation": "3",
+         "profiles": [{"sketch": "Sketch2", "point": [0, 0], "area_mm2": 20}],
+         "bodies_after": [body]},
+        {"index": 4, "name": "Sketch3", "entity": "Sketch", "suppressed": False,
+         "sketch": sketch_rect(W, H, name="Sketch3")},
+        {"index": 5, "name": "Extrude3", "entity": "ExtrudeFeature", "suppressed": False,
+         "distance": {"expression": "5 mm", "value_mm": T}, "operation": "3",
+         "profiles": duplicate_profiles, "bodies_after": [body]}])
+    return doc, W * H * T, 4
+>>>>>>> refs/remotes/upstream/pr/26
 
 
 def case_constrained_sketch():
@@ -606,6 +642,7 @@ CASES = [case_rounded_plate, case_chamfered_block, case_shelled_box,
          , case_sweep_spline
          , case_delete_face
          , case_loft_sections
+         , case_unreadable_profiles
         ]
 
 
