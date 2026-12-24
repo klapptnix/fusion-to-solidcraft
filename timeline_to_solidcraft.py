@@ -923,8 +923,6 @@ def emit_revolve(step, out, ctx):
     return {"axis": name}
 
 
-<<<<<<< HEAD
-<<<<<<< HEAD
 def _flag(value):
     if isinstance(value, str):
         return value.strip().lower() in ("true", "1", "yes")
@@ -985,7 +983,8 @@ def emit_snapshot(step, out, ctx):
     if (step.get("state_step") or {}).get("file"):
         return emit_state_step(step, out, ctx)
     raise Skip("snapshot has no matching preceding state or exported state")
-=======
+
+
 def _profile_with_point(profile):
     p = dict(profile)
     if not p.get("point") and p.get("centroid_raw"):
@@ -1087,7 +1086,6 @@ def emit_sweep(step, out, ctx):
         params["profiles"] = selected
     out.append({"command": "solid.sweep", "params": params})
     return {"profiles": len(profiles)}
->>>>>>> refs/remotes/upstream/pr/23
 
 
 def emit_offset_faces(step, out, ctx):
@@ -1399,6 +1397,32 @@ def emit_remove(step, out, ctx):
         raise Skip("remove has no recorded body")
     out.append({"command": "solid.remove", "params": {"bodies": [b for n in names for b in sc_bodies(n, ctx)]}})
     return {"bodies": names}
+
+
+def emit_delete_face(step, out, ctx):
+    """Fusion's Delete Face: the recorded faces go, and the neighbours heal across the gap.
+    The engine's face.delete heals by default, the same way; the recorded points pick the faces,
+    as everywhere here, and the body they were recorded on names it where that body is known."""
+    x = _x(step)
+    faces = x.get("faces") or []
+    if not faces:
+        raise Skip("delete face has no recorded faces ({} faces on the body)".format(
+            x.get("face_count", "?")))
+    count = x.get("face_count")
+    if isinstance(count, int) and count != len(faces):
+        raise Skip("only {} of {} faces were recorded".format(len(faces), count))
+    groups = {}
+    for f in faces:
+        if not (isinstance(f, dict) and f.get("point")):
+            raise Skip("a face to delete has no point on it")
+        groups.setdefault(f.get("body"), []).append(f["point"])
+    for body_name, pts in groups.items():
+        params = {"faces": pts}
+        got = (ctx.get("names") or {}).get(body_name) if body_name else None
+        if got:
+            params["body"] = got
+        out.append({"command": "face.delete", "params": params})
+    return {"faces": len(faces)}
 
 
 def emit_scale(step, out, ctx):
@@ -2706,6 +2730,7 @@ HANDLERS = {
     "HoleFeature": emit_hole,
     "RemoveFeature": emit_remove,
     "SweepFeature": emit_sweep,
+    "DeleteFaceFeature": emit_delete_face,
     "ScaleFeature": emit_scale,
     "MirrorFeature": emit_mirror,
     "SplitBodyFeature": emit_split,
