@@ -746,6 +746,147 @@ def _set_targets(params, step, ctx):
         params["targets"] = targets
 
 
+def _dist3(a, b):
+    return math.sqrt(sum((float(a[i]) - float(b[i])) ** 2 for i in range(3)))
+
+
+def _point_segment_distance(p, a, b):
+    if not a or not b:
+        return float("inf")
+    ab = [float(b[i]) - float(a[i]) for i in range(3)]
+    ap = [float(p[i]) - float(a[i]) for i in range(3)]
+    den = sum(v * v for v in ab)
+    if den == 0:
+        return _dist3(p, a)
+    t = max(0.0, min(1.0, sum(ap[i] * ab[i] for i in range(3)) / den))
+    q = [float(a[i]) + t * ab[i] for i in range(3)]
+    return _dist3(p, q)
+
+
+def _edge_distance(point, edge):
+    distances = []
+    for key in ("mid", "start", "end"):
+        q = edge.get(key)
+        if isinstance(q, list) and len(q) == 3:
+            distances.append(_dist3(point, q))
+    a, b = edge.get("start"), edge.get("end")
+    if isinstance(a, list) and isinstance(b, list) and len(a) == len(b) == 3:
+        distances.append(_point_segment_distance(point, a, b))
+    return min(distances) if distances else float("inf")
+
+
+def _fillet_body(step, ctx):
+    body = _only_body(step, ctx)
+    if body:
+        return body
+    names = ctx.get("names") or {}
+    candidates = set()
+    for b in (step.get("x") or {}).get("bodies") or []:
+        mapped = names.get(b.get("name"))
+        if mapped:
+            candidates.add(mapped)
+    if len(candidates) == 1:
+        return next(iter(candidates))
+    built = ctx.get("built") or []
+    if len(built) == 1 and built[0].get("name"):
+        return built[0]["name"]
+    return None
+
+
+def _choose_edge_ref(point, edges, body, context_points=None):
+    candidates = [e for e in edges if isinstance(e, dict) and isinstance(e.get("index"), int)]
+    if len(candidates) < 2:
+        return None
+    ranked = sorted(candidates, key=lambda e: _edge_distance(point, e))
+    first, second = ranked[:2]
+    d0, d1 = _edge_distance(point, first), _edge_distance(point, second)
+    if not math.isfinite(d0) or not math.isfinite(d1):
+        return None
+    tolerance = max(1e-6, 0.001 * max(d0, d1, 1.0))
+    if abs(d0 - d1) > tolerance:
+        return None
+    pair = [first, second]
+    if context_points:
+        votes = [0, 0]
+        for p in context_points:
+            if not isinstance(p, list) or len(p) != 3:
+                continue
+            a, b = _edge_distance(p, first), _edge_distance(p, second)
+            if not math.isfinite(a) or not math.isfinite(b):
+                continue
+            tolerance_p = max(1e-6, 0.001 * max(a, b, 1.0))
+            if abs(a - b) <= tolerance_p:
+                continue
+            votes[0 if a < b else 1] += 1
+        if max(votes) >= 3 and abs(votes[0] - votes[1]) >= 2:
+            chosen = first if votes[0] > votes[1] else second
+            limit = max(0.05, 0.25 * float(chosen.get("length") or 0.0))
+            if _edge_distance(point, chosen) <= limit:
+                return {"body": body, "index": chosen["index"]}
+            return None
+    if any(not isinstance(e.get("mid"), list) or len(e["mid"]) != 3 for e in pair):
+        return None
+    by_mid = sorted(pair, key=lambda e: _dist3(point, e["mid"]))
+    m0, m1 = (_dist3(point, by_mid[0]["mid"]), _dist3(point, by_mid[1]["mid"]))
+    if abs(m0 - m1) <= max(1e-6, 0.001 * max(m0, m1, 1.0)):
+        return None
+    chosen = by_mid[0]
+    limit = max(0.05, 0.05 * float(chosen.get("length") or 0.0))
+    if _edge_distance(point, chosen) > limit:
+        return None
+    return {"body": body, "index": chosen["index"]}
+
+
+def _recover_fillet_pick(cli, cmds, err, step, ctx):
+    match = re.search(r"step (\d+) \(solid\.fillet\)", err or "")
+    if not match:
+        return None
+    index = int(match.group(1)) - 1
+    if not 0 <= index < len(cmds):
+        return None
+    command = cmds[index]
+    if command.get("command") != "solid.fillet":
+        return None
+    point_match = re.search(r"\[(-?\d+(?:\.\d+)?),\s*(-?\d+(?:\.\d+)?),\s*(-?\d+(?:\.\d+)?)\]", err or "")
+    if not point_match:
+        return None
+    point = [float(v) for v in point_match.groups()]
+    body = (command.get("params") or {}).get("body") or _fillet_body(step, ctx)
+    if not body:
+        return None
+    result, error = _cli_json(cli, ["run", "--results"], cmds[:index] + [
+        {"command": "model.edges", "params": {"body": body}}])
+    if error or not isinstance(result, list):
+        return None
+    edges = []
+    for item in result:
+        if isinstance(item, dict) and isinstance(item.get("edges"), list):
+            edges.extend(item["edges"])
+    params = command.get("params") or {}
+    original_edges = params.get("edges") or []
+    new_edges = []
+    recovered = False
+    error_recovered = False
+    for p in original_edges:
+        reference = None
+        if isinstance(p, list) and len(p) == 3:
+            reference = _choose_edge_ref(p, edges, body, original_edges)
+        if reference is None:
+            new_edges.append(p)
+            continue
+        new_edges.append(reference)
+        recovered = True
+        if _dist3(p, point) <= 0.01:
+            error_recovered = True
+    if not recovered or not error_recovered:
+        return None
+    new_params = dict(params)
+    new_params["edges"] = new_edges
+    new_command = dict(command)
+    new_command["params"] = new_params
+    return index, new_command
+
+
 def emit_fillet(step, out, ctx):
     sets = _sets_of(step, ("radius",))
     if not sets:
@@ -2986,6 +3127,20 @@ def translate(doc, with_constraints=False, cli=None):
         # the script as a whole still builds.
         if cli and rec.get("status") == "translated" and len(cmds) > mark:
             built, err = lockstep(cli, cmds)
+            if err and kind == "FilletFeature":
+                for _ in range(4):
+                    recovered = _recover_fillet_pick(cli, cmds, err, step, ctx)
+                    if not recovered:
+                        break
+                    index, new_command = recovered
+                    retry_cmds = list(cmds)
+                    retry_cmds[index] = new_command
+                    retried, retry_err = lockstep(cli, retry_cmds)
+                    cmds[:] = retry_cmds
+                    built, err = retried, retry_err
+                    if not retry_err:
+                        rec["edge_recovered"] = True
+                        break
             if err and kind == "FilletFeature":
                 # Crosslink 2026-12-11: a rolling-ball fillet that would consume a whole face is
                 # refused, but names the largest radius that does fit ("it builds at a radius of

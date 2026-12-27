@@ -25,6 +25,14 @@ real hub of 215 designs. Code comments marked `Crosslink <date>` belong to these
 - **`install.py`**: copies the Fusion scripts (and optionally the add-in) into Fusion's API folder on macOS and
   Windows.
 
+## Fillet edge recovery
+
+- After an ambiguous fillet edge-pick error, the translator can query the current body's topology and
+  replace only uniquely resolved picks with exact `{body, index}` references. Edge-set context must give
+  a clear vote; tied or uncertain picks remain untranslated. A sole built body is used only when the
+  body map is empty and exactly one built body exists. Recovery is iterative and is accepted only when
+  the lockstep rebuild succeeds.
+
 ## ExportAllDesigns
 
 - Added the missing `get()` helper: upstream calls it in `measure()` without defining it, so the manifest recorded
