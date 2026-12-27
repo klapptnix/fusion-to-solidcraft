@@ -25,6 +25,12 @@ real hub of 215 designs. Code comments marked `Crosslink <date>` belong to these
 - **`install.py`**: copies the Fusion scripts (and optionally the add-in) into Fusion's API folder on macOS and
   Windows.
 
+## Occurrence metadata (schema 28)
+
+- `describe_occurrence` now records the component's persistent `id` and `entityToken`, the occurrence's name and `entityToken`, and the source component's `id` and `entityToken` when available.
+- `still_current` re-extracts only timelines whose `Occurrence` steps lack those identifiers. Designs without occurrence steps are not read again for this schema change.
+- This supplies stable identifiers for occurrence-aware mapping; it does not change geometry, frozen states, or extraction scope by itself.
+
 ## ExportAllDesigns
 
 - Added the missing `get()` helper: upstream calls it in `measure()` without defining it, so the manifest recorded
