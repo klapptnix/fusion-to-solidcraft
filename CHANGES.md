@@ -25,6 +25,32 @@ real hub of 215 designs. Code comments marked `Crosslink <date>` belong to these
 - **`install.py`**: copies the Fusion scripts (and optionally the add-in) into Fusion's API folder on macOS and
   Windows.
 
+## Runtime limits and SolidCraft CLI timing
+
+- `timeline_to_solidcraft.py` records per-design wall time and every SolidCraft CLI/MCP call in the
+  design's `.coverage.json` and in `rebuild-report.json` (`runtime`, `cli_calls`, `cli_statistics`).
+  The aggregate `run.runtime` contains design/CLI totals, per-command statistics, interrupted and
+  omitted counts, and how many designs had no timing information.
+- `--time-limit SECONDS` omits a design when its previous `runtime.design_seconds` is greater than
+  the limit. Omitted designs are recorded in `run.omitted` and are not counted as successful. If the
+  option is omitted or no previous duration exists, the design is tried. Interrupted prior runtimes
+  are retried unless their recorded duration already exceeds the limit.
+- `--cancel-time SECONDS` interrupts each design at its deadline, closes its sessions, removes stale
+  `.sc` outputs, and writes `status: "interrupted"` with `runtime.interrupted: true`. Both options
+  default to unlimited and are propagated by `fusion/nightloop.py` to the translator and
+  `next_pass.py`; `next_pass.py` uses the time limit when selecting designs. All values are seconds,
+  matching `solidcraft-cli` timeout units. `migrate.py` also accepts `--timeout SECONDS` and propagates
+  it through measurement, conversion, and snapshot calls. All time options are integer seconds.
+  `fusion/nightloop.py` and `golden/run_golden.py` propagate `--time-limit`, `--cancel-time`, and
+  `--verify-timeout` to the translator. `fusion/nightloop.py` also accepts `--no-retry` and
+  `--constraints` and forwards them to the translator. For low-hanging-fruit cycles, a suitable
+  invocation is `--max-passes 2 --no-retry --verify-timeout 900 --time-limit 1800 --cancel-time 2000`;
+  these are invocation caps, not new defaults. Runtime limit options do not participate in the result
+  fingerprint.
+- `golden/test_runtime.py` covers call timing, ordinary timeouts versus cancellation, prior-duration
+  filtering, aggregate statistics, nightloop/next_pass propagation.
+
+
 ## ExportAllDesigns
 
 - Added the missing `get()` helper: upstream calls it in `measure()` without defining it, so the manifest recorded

@@ -13,6 +13,7 @@ they come back translated.
     python run_golden.py
 """
 
+import argparse
 import json
 import math
 import os
@@ -644,8 +645,19 @@ CASES = [case_rounded_plate, case_chamfered_block, case_shelled_box,
         ]
 
 
-def run(cmd):
-    return subprocess.run(cmd, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=300)
+def run(cmd, timeout=300):
+    return subprocess.run(cmd, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=timeout)
+
+
+def translator_command(args, tj, sj, name):
+    argv = [sys.executable, TRANSLATOR, tj, "-o", sj, "--verify-timeout", str(args.verify_timeout)]
+    if args.time_limit_seconds is not None:
+        argv += ["--time-limit", str(args.time_limit_seconds)]
+    if args.cancel_time_seconds is not None:
+        argv += ["--cancel-time", str(args.cancel_time_seconds)]
+    if name == "ConstrainedSketch":
+        argv.append("--constraints")
+    return argv
 
 
 def ensure_cut_paste_source():
@@ -702,6 +714,17 @@ def check_stale_sc_not_served_as_current():
 
 
 def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--time-limit", "--time-limit-seconds", dest="time_limit_seconds",
+                    type=int, default=None, metavar="SECONDS")
+    ap.add_argument("--cancel-time", "--cancel-time-seconds", dest="cancel_time_seconds",
+                    type=int, default=None, metavar="SECONDS")
+    ap.add_argument("--verify-timeout", type=int, default=300, metavar="SECONDS")
+    args = ap.parse_args()
+    for name in ("time_limit_seconds", "cancel_time_seconds", "verify_timeout"):
+        value = getattr(args, name)
+        if value is not None and value < 0:
+            ap.error("{} must be non-negative".format(name.replace("_", "-")))
     if not os.path.exists(CLI):
         sys.exit("solidcraft-cli not found at " + CLI)
     ensure_cut_paste_source()
@@ -721,10 +744,8 @@ def main():
         with open(tj, "w", encoding="utf-8") as fh:
             json.dump(doc, fh, indent=2)
 
-        argv = [sys.executable, TRANSLATOR, tj, "-o", sj]
-        if name == "ConstrainedSketch":
-            argv.append("--constraints")
-        p = run(argv)
+        argv = translator_command(args, tj, sj, name)
+        p = run(argv, timeout=max(300, args.verify_timeout + 60))
         if p.returncode != 0:
             failures.append((name, "translator failed: " + (p.stderr or "")[:160]))
             print("{:<20} {:>14} {:>14} {:>10}  TRANSLATOR FAILED".format(name, "-", "-", "-"))
