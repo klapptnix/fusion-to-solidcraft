@@ -627,6 +627,41 @@ def case_loft_sections():
     return doc, W * H * T, 3
 
 
+def case_chamfer_body_recovery():
+    doc = design("ChamferBodyRecovery", [], [
+        {"index": 0, "name": "Sketch1", "entity": "Sketch", "suppressed": False,
+         "sketch": sketch_rect(10, 10, name="Sketch1")},
+        {"index": 1, "name": "Extrude1", "entity": "ExtrudeFeature", "suppressed": False,
+         "distance": {"expression": "10 mm", "value_mm": 10}, "operation": "3",
+         "profiles": [{"sketch": "Sketch1", "point": [5, 5], "area_mm2": 100}],
+         "bodies_after": [{"name": "FusionBody1", "solid": True, "volume_mm3": 1000,
+                           "bbox_mm": [[0, 0, 0], [10, 10, 10]]}]},
+        {"index": 2, "name": "Sketch2", "entity": "Sketch", "suppressed": False,
+         "sketch": sketch_rect(10, 10, name="Sketch2", x0=10)},
+        {"index": 3, "name": "Extrude2", "entity": "ExtrudeFeature", "suppressed": False,
+         "distance": {"expression": "10 mm", "value_mm": 10}, "operation": "3",
+         "profiles": [{"sketch": "Sketch2", "point": [15, 5], "area_mm2": 100}],
+         "bodies_after": [
+             {"name": "FusionBody1", "solid": True, "volume_mm3": 1000,
+              "bbox_mm": [[0, 0, 0], [10, 10, 10]]},
+             {"name": "FusionBody2", "solid": True, "volume_mm3": 1000,
+              "bbox_mm": [[10, 0, 0], [20, 10, 10]]}]},
+        {"index": 4, "name": "Chamfer1", "entity": "ChamferFeature", "suppressed": False,
+         "distance": {"expression": "3 mm", "value_mm": 3}, "edge_count": 1,
+         "edge_points": [[10, 0, 5]],
+         "x": {"body_count": 1, "face_count": 1,
+               "bodies": [{"name": "Body1", "volume_mm3": 955,
+                           "bbox_mm": [[0, 0, 0], [10, 10, 10]]}],
+               "faces": [{"body": "Body1", "point": [10, 0, 5],
+                          "bbox_mm": [[9.9, -0.1, 4.9], [10.1, 0.1, 5.1]]}]},
+         "bodies_after": [
+             {"name": "FusionBody1", "solid": True, "volume_mm3": 955,
+              "bbox_mm": [[0, 0, 0], [10, 10, 10]]},
+             {"name": "FusionBody2", "solid": True, "volume_mm3": 1000,
+              "bbox_mm": [[10, 0, 0], [20, 10, 10]]}]}])
+    return doc, 1955.0, 5
+
+
 CASES = [case_rounded_plate, case_chamfered_block, case_shelled_box,
          case_parametric_rebuild, case_negative_controls,
          case_constrained_sketch, case_dimensionless_parameter,
@@ -641,7 +676,9 @@ CASES = [case_rounded_plate, case_chamfered_block, case_shelled_box,
          , case_delete_face
          , case_loft_sections
          , case_unreadable_profiles
-        ]
+         , case_chamfer_body_recovery
+         ]
+
 
 
 def run(cmd):
