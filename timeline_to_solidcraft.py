@@ -766,24 +766,118 @@ def emit_fillet(step, out, ctx):
     return {"edge_sets": made, "edges": sum(len(p) for p, _ in sets)}
 
 
+def _point_in_bbox(point, bbox, tolerance=0.05):
+    if not isinstance(point, list) or len(point) != 3 or not isinstance(bbox, list) or len(bbox) != 2:
+        return False
+    lo, hi = bbox
+    if not isinstance(lo, list) or not isinstance(hi, list) or len(lo) != 3 or len(hi) != 3:
+        return False
+    try:
+        return all(lo[i] - tolerance <= point[i] <= hi[i] + tolerance for i in range(3))
+    except (TypeError, IndexError):
+        return False
+
+
+def _chamfer_body_name(name, ctx):
+    groups = ctx.get("groups") or {}
+    if not name or name in groups:
+        return None
+    built_names = [b.get("name") for b in (ctx.get("built") or [])]
+    candidates = []
+    exact = [built for built in built_names if built == name]
+    if len(exact) == 1:
+        candidates.append(exact[0])
+    mapped = (ctx.get("names") or {}).get(name)
+    grouped = groups.get(name) or []
+    if mapped in built_names and mapped not in grouped and mapped not in candidates:
+        candidates.append(mapped)
+    return candidates[0] if len(candidates) == 1 else None
+
+
+def _split_chamfer_points(points, step, ctx):
+    x = step.get("x") or {}
+    bodies = x.get("bodies") or []
+    if len(bodies) < 2:
+        return None
+    faces = x.get("faces") or []
+    grouped = {}
+    for point in points:
+        body_hits = [b for b in bodies if _point_in_bbox(point, b.get("bbox_mm"))]
+        face_names = {f.get("body") for f in faces if _point_in_bbox(point, f.get("bbox_mm"))}
+        if len(body_hits) == 1:
+            if face_names and face_names != {body_hits[0].get("name")}:
+                return None
+            hit = body_hits[0]
+        elif len(face_names) == 1:
+            name = next(iter(face_names))
+            hits = [b for b in bodies if b.get("name") == name]
+            if len(hits) != 1:
+                return None
+            hit = hits[0]
+        else:
+            return None
+        mapped = _chamfer_body_name(hit.get("name"), ctx)
+        if not mapped:
+            return None
+        grouped.setdefault(mapped, []).append(point)
+    return grouped or None
+
+
+def _recover_chamfer_body(cli, cmds, err, step, ctx):
+    err = err or ""
+    match = re.search(r"step (\d+) \(solid\.chamfer\)", err)
+    if not match or "lies on edges of" not in err or "name the one to chamfer with `body`" not in err:
+        return None
+    index = int(match.group(1)) - 1
+    if not 0 <= index < len(cmds) or cmds[index].get("command") != "solid.chamfer":
+        return None
+    x = step.get("x") or {}
+    fusion = x.get("bodies") or []
+    if len(fusion) != 1 or x.get("body_count") not in (None, 1):
+        return None
+    mapped = _chamfer_body_name(fusion[0].get("name"), ctx)
+    if not mapped:
+        return None
+    new_params = dict(cmds[index].get("params") or {})
+    new_params["body"] = mapped
+    new_command = dict(cmds[index])
+    new_command["params"] = new_params
+    return index, new_command
+
+
 def emit_chamfer(step, out, ctx):
     sets = _sets_of(step, ("distance", "radius"))
     if not sets:
         raise Skip("no edge geometry captured ({} edges referenced)".format(
             step.get("edge_count", "?")))
     made = 0
+    commands = 0
     for pts, size in sets:
         size = size or expr(step.get("distance")) or expr(step.get("radius"))
         if not size:
             continue
-        params = {"edges": pts, "distance": size}
-        if _only_body(step, ctx):
-            params["body"] = _only_body(step, ctx)
-        out.append({"command": "solid.chamfer", "params": params})
         made += 1
+        params = {"edges": pts, "distance": size}
+        body = _only_body(step, ctx)
+        if body:
+            params["body"] = body
+        split = None if body else _split_chamfer_points(pts, step, ctx)
+        if split:
+            for body_name, body_points in split.items():
+                split_params = dict(params)
+                split_params["edges"] = body_points
+                split_params["body"] = body_name
+                out.append({"command": "solid.chamfer", "params": split_params})
+            commands += len(split)
+        else:
+            out.append({"command": "solid.chamfer", "params": params})
+            commands += 1
     if not made:
         raise Skip("no chamfer distance on any edge set")
-    return {"edge_sets": made, "edges": sum(len(p) for p, _ in sets)}
+    detail = {"edge_sets": made, "edges": sum(len(p) for p, _ in sets)}
+    if commands != made:
+        detail["body_split_commands"] = commands - made
+    return detail
 
 
 def _opened_faces(step, ctx):
@@ -2986,6 +3080,17 @@ def translate(doc, with_constraints=False, cli=None):
         # the script as a whole still builds.
         if cli and rec.get("status") == "translated" and len(cmds) > mark:
             built, err = lockstep(cli, cmds)
+            if err and kind == "ChamferFeature":
+                recovered = _recover_chamfer_body(cli, cmds, err, step, ctx)
+                if recovered:
+                    index, new_command = recovered
+                    retry_cmds = list(cmds)
+                    retry_cmds[index] = new_command
+                    retried, retry_err = lockstep(cli, retry_cmds)
+                    if not retry_err:
+                        cmds[:] = retry_cmds
+                        built, err = retried, None
+                        rec["body_recovered"] = True
             if err and kind == "FilletFeature":
                 # Crosslink 2026-12-11: a rolling-ball fillet that would consume a whole face is
                 # refused, but names the largest radius that does fit ("it builds at a radius of
