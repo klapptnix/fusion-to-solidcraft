@@ -47,7 +47,8 @@ Reading more of each design:
   height and outline curves. Schema 29 flattens nested `Curve3DVector` values and re-reads only designs with
   incomplete text outlines; schema 28 remains the independent occurrence-metadata change.
   Suppressed sketches are marked, and `UNSUPPRESS_FOR_EXTRACTION` can temporarily unsuppress and restore
-  them on updateable copies while leaving read-only originals untouched.
+  them on updateable copies while leaving read-only originals untouched. The invented `TextOutline` golden
+  case covers the recorded outline shape.
 - Every feature gets `x`: its readable properties as data (parameters with expressions, points, vectors, matrices,
   the bodies, faces, edges, planes and axes it refers to), the bodies and faces it made, and for features that
   consume their inputs (Combine, Split, Remove, Shell, Draft, Hole) the inputs read with the model rolled back to

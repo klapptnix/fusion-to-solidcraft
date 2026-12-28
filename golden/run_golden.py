@@ -627,6 +627,24 @@ def case_loft_sections():
     return doc, W * H * T, 3
 
 
+def case_text_outline():
+    outline = [
+        {"type": "Line3D", "start": [0, 0, 0], "end": [10, 0, 0]},
+        {"type": "Line3D", "start": [10, 0, 0], "end": [10, 10, 0]},
+        {"type": "Line3D", "start": [10, 10, 0], "end": [0, 10, 0]},
+        {"type": "Line3D", "start": [0, 10, 0], "end": [0, 0, 0]}]
+    sk = {"name": "Sketch1", "plane": {"name": "XY", "kind": "ConstructionPlane"},
+          "curves": [], "constraints": [], "dimensions": [], "profile_count": 1,
+          "texts": [{"token": "text1", "text": "A", "font": "Calibri", "height": 1.0,
+                     "outline_count": 4, "outline": outline}]}
+    doc = design("TextOutline", [], [
+        {"index": 0, "name": "Sketch1", "entity": "Sketch", "suppressed": False, "sketch": sk},
+        {"index": 1, "name": "Extrude1", "entity": "ExtrudeFeature", "suppressed": False,
+         "distance": {"expression": "2 mm", "value_mm": 2}, "operation": "3",
+         "profiles": [{"sketch": "Sketch1", "kind": "text", "text_token": "text1"}]}])
+    return doc, 200.0, 2
+
+
 CASES = [case_rounded_plate, case_chamfered_block, case_shelled_box,
          case_parametric_rebuild, case_negative_controls,
          case_constrained_sketch, case_dimensionless_parameter,
@@ -641,7 +659,9 @@ CASES = [case_rounded_plate, case_chamfered_block, case_shelled_box,
          , case_delete_face
          , case_loft_sections
          , case_unreadable_profiles
-        ]
+         , case_text_outline
+         ]
+
 
 
 def run(cmd):
