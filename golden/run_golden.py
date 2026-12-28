@@ -627,6 +627,21 @@ def case_loft_sections():
     return doc, W * H * T, 3
 
 
+def case_frame_profile_groups():
+    sk1 = sketch_rect(10, 20, name="Sketch1", x0=-5, y0=-10)
+    sk1["plane"] = {"name": "YZ", "kind": "ConstructionPlane"}
+    sk1["transform"] = [0, -1, 0, 0, 1, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]
+    doc = design("FrameProfileGroups", [], [
+        {"index": 0, "name": "Sketch1", "entity": "Sketch", "suppressed": False, "sketch": sk1},
+        {"index": 1, "name": "Sketch2", "entity": "Sketch", "suppressed": False,
+         "sketch": sketch_rect(20, 10, name="Sketch2", x0=-10, y0=-5)},
+        {"index": 2, "name": "Extrude1", "entity": "ExtrudeFeature", "suppressed": False,
+         "distance": {"expression": "5 mm", "value_mm": 5}, "operation": "0",
+         "profiles": [{"sketch": "Sketch1", "point": [0, 0], "area_mm2": 200},
+                      {"sketch": "Sketch2", "point": [0, 0], "area_mm2": 200}]}])
+    return doc, 1000.0, 3
+
+
 CASES = [case_rounded_plate, case_chamfered_block, case_shelled_box,
          case_parametric_rebuild, case_negative_controls,
          case_constrained_sketch, case_dimensionless_parameter,
@@ -641,7 +656,9 @@ CASES = [case_rounded_plate, case_chamfered_block, case_shelled_box,
          , case_delete_face
          , case_loft_sections
          , case_unreadable_profiles
-        ]
+         , case_frame_profile_groups
+         ]
+
 
 
 def run(cmd):

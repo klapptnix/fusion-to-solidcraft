@@ -183,17 +183,31 @@ def plane_frame(sk):
             "y_dir": [round(c, 9) for c in y_dir]}
 
 
+def _identity_transform(sk):
+    t = sk.get("transform")
+    if not t or len(t) < 12:
+        return False
+    expected = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0]
+    return all(abs(t[i] - expected[i]) < 1e-9 for i in range(12))
+
+
+def _sketch_plane_spec(sk):
+    plane = (sk.get("plane") or {}).get("name")
+    spec = plane_frame(sk)
+    if plane in ORIGIN_PLANES and (_identity_transform(sk) or spec is None):
+        return plane
+    if spec is not None:
+        return spec
+    if plane in ORIGIN_PLANES:
+        return plane
+    raise Skip(
+        "sketch is on {} and carries no usable coordinate frame".format(
+            plane or "an unnamed plane"))
+
+
 def emit_sketch(step, out, ctx):
     sk = step.get("sketch") or {}
-    plane = (sk.get("plane") or {}).get("name")
-    if plane in ORIGIN_PLANES:
-        spec = plane
-    else:
-        spec = plane_frame(sk)
-        if spec is None:
-            raise Skip(
-                "sketch is on {} and carries no usable coordinate frame".format(
-                    plane or "an unnamed plane"))
+    spec = _sketch_plane_spec(sk)
 
     first_cmd = len(out)
     ctx.setdefault("sketch_recs", {})[sk.get("name")] = sk
@@ -566,11 +580,25 @@ def emit_extrude(step, out, ctx):
     profs = step.get("profiles") or []
     texts = [p for p in profs if p.get("kind") == "text"]
     rest = [p for p in profs if p.get("kind") != "text"]
-    if not texts or (len(texts) == 1 and not rest):
-        return _emit_extrude_one(step, out, ctx)
     detail = {}
+    split = False
+    if rest and op_of(step) in ("join", "cut") and all(p.get("sketch") for p in rest):
+        by_sketch = {}
+        for profile in rest:
+            by_sketch.setdefault(profile["sketch"], []).append(profile)
+        if len(by_sketch) > 1:
+            for group in by_sketch.values():
+                detail.update(_emit_extrude_one(dict(step, profiles=group), out, ctx) or {})
+            rest = []
+            split = True
+    if not texts:
+        if split:
+            return detail
+        return _emit_extrude_one(step, out, ctx)
+    if len(texts) == 1 and not rest and not split:
+        return _emit_extrude_one(step, out, ctx)
     if rest:
-        detail = _emit_extrude_one(dict(step, profiles=rest), out, ctx) or {}
+        detail.update(_emit_extrude_one(dict(step, profiles=rest), out, ctx) or {})
     for t in texts:
         one = dict(step, profiles=[t])
         if rest and str(step.get("operation")) in ("3", "4"):

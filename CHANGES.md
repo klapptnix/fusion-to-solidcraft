@@ -103,6 +103,9 @@ Which designs are read:
 - Tracks spline and ellipse curve IDs and rejects profile selections that cannot be rebuilt faithfully.
 - Profile picks: the right sketch point for sketches off the XY plane, and profiles matched to SolidCraft's own
   regions by area and centroid.
+- Recorded sketch frames are used for non-identity origin-plane transforms, and join/cut extrudes with profiles
+  from multiple sketches are emitted per sketch so profile indices can be matched
+  (`golden/run_golden.py`: `FrameProfileGroups`).
 - Many more features: Box, Cylinder, Sphere, Move, Combine, Hole (simple, counterbore, countersink, clearance,
   tapped), Remove, Scale, Mirror, Split (plane, face, curved tool), rectangular and circular patterns, copied
   bodies, sketch texts, splines, ellipses, Offset Faces, Shell, revolve about any axis, components.
