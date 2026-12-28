@@ -135,6 +135,8 @@ Which designs are read:
   a later face-picked feature measuring from that face then silently took too much, and the error
   only became visible several steps further on, far from the fillet that actually caused it
   (`golden/run_golden.py`: `FilletRadiusRescue`).
+- Ambiguous chamfer edge picks are resolved only when Fusion records one target body and the rebuilt
+  body is unambiguous. Multi-body chamfers are split per recorded body; uncertain picks remain frozen.
 - A symmetric extrude now passes `convention: legacy_per_side`: Fusion's own distance for one is
   what each side measures, same as typed into its dialog, but the engine's default instead reads
   that number as the total thickness and splits it in half between the two sides, quietly halving
