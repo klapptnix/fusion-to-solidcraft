@@ -40,11 +40,14 @@ real hub of 215 designs. Code comments marked `Crosslink <date>` belong to these
   the run with the folder named instead of a traceback, and a design or project is never skipped silently (it would
   be marked `gone_from_hub`).
 
-## ExtractTimeline (the JSON `SCHEMA`, 16 upstream, 26 now)
+## ExtractTimeline (the JSON `SCHEMA`, 16 upstream, 29 now)
 
 Reading more of each design:
 - Splines carry `nurbs` (control points, degree, knots, weights) and `samples`; sketch texts carry words, font,
-  height and outline curves.
+  height and outline curves. Schema 29 flattens nested `Curve3DVector` values and re-reads only designs with
+  incomplete text outlines; schema 28 remains the independent occurrence-metadata change.
+  Suppressed sketches are marked, and `UNSUPPRESS_FOR_EXTRACTION` can temporarily unsuppress and restore
+  them on updateable copies while leaving read-only originals untouched.
 - Every feature gets `x`: its readable properties as data (parameters with expressions, points, vectors, matrices,
   the bodies, faces, edges, planes and axes it refers to), the bodies and faces it made, and for features that
   consume their inputs (Combine, Split, Remove, Shell, Draft, Hole) the inputs read with the model rolled back to
