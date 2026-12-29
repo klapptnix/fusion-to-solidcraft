@@ -627,6 +627,20 @@ def case_loft_sections():
     return doc, W * H * T, 3
 
 
+def case_empty_sketch():
+    empty = {"name": "Sketch1", "plane": {"name": "XY", "kind": "ConstructionPlane"},
+             "curves": [], "points": [], "constraints": [], "dimensions": [],
+             "profile_count": 0, "texts": []}
+    doc = design("EmptySketch", [], [
+        {"index": 0, "name": "Sketch1", "entity": "Sketch", "suppressed": False, "sketch": empty},
+        {"index": 1, "name": "Sketch2", "entity": "Sketch", "suppressed": False,
+         "sketch": sketch_rect(10, 10, name="Sketch2")},
+        {"index": 2, "name": "Extrude1", "entity": "ExtrudeFeature", "suppressed": False,
+         "distance": {"expression": "10 mm", "value_mm": 10}, "operation": "3",
+         "profiles": [{"sketch": "Sketch2", "point": [5, 5], "area_mm2": 100}]}])
+    return doc, 1000.0, 3
+
+
 CASES = [case_rounded_plate, case_chamfered_block, case_shelled_box,
          case_parametric_rebuild, case_negative_controls,
          case_constrained_sketch, case_dimensionless_parameter,
@@ -641,7 +655,9 @@ CASES = [case_rounded_plate, case_chamfered_block, case_shelled_box,
          , case_delete_face
          , case_loft_sections
          , case_unreadable_profiles
-        ]
+         , case_empty_sketch
+         ]
+
 
 
 def run(cmd):

@@ -213,6 +213,9 @@ def emit_sketch(step, out, ctx):
             ctx["sc_sketch"].pop(sk.get("name"), None)
             ctx["sketches"].add(sk.get("name"))
             return {"curves_made": 0, "texts": len(sk["texts"])}
+        if sk.get("profile_count") == 0:
+            ctx["sketches"].add(sk.get("name"))
+            return {"curves_made": 0, "texts": 0, "empty": True}
         raise Skip("sketch has no readable curves")
 
     made = 0
