@@ -135,6 +135,9 @@ Which designs are read:
   a later face-picked feature measuring from that face then silently took too much, and the error
   only became visible several steps further on, far from the fillet that actually caused it
   (`golden/run_golden.py`: `FilletRadiusRescue`).
+- Joint origins are emitted with their recorded point, primary/third axes and occurrence when available;
+  duplicate names receive unique suffixes, while ambiguous or nested occurrence mappings remain frozen
+  (`golden/run_golden.py`: `JointOrigin`).
 - A symmetric extrude now passes `convention: legacy_per_side`: Fusion's own distance for one is
   what each side measures, same as typed into its dialog, but the engine's default instead reads
   that number as the total thickness and splits it in half between the two sides, quietly halving

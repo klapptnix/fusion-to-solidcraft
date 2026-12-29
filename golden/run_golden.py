@@ -627,6 +627,29 @@ def case_loft_sections():
     return doc, W * H * T, 3
 
 
+def case_joint_origin():
+    source = {"name": "SourceA", "solid": True, "volume_mm3": 1000,
+              "bbox_mm": [[0, 0, 0], [10, 10, 10]]}
+    doc = design("JointOrigin", [], [
+        {"index": 0, "name": "Sketch1", "entity": "Sketch", "suppressed": False,
+         "sketch": sketch_rect(10, 10, name="Sketch1")},
+        {"index": 1, "name": "Extrude1", "entity": "ExtrudeFeature", "suppressed": False,
+         "distance": {"expression": "10 mm", "value_mm": 10}, "operation": "3",
+         "profiles": [{"sketch": "Sketch1", "point": [5, 5], "area_mm2": 100}],
+         "x": {"bodies": [source]}, "bodies_after": [source]},
+        {"index": 2, "name": "Origin1", "entity": "JointOrigin", "suppressed": False,
+         "x": {"props": {"geometry": {"origin": {"_": "point", "mm": [5, 5, 10]}},
+                         "primaryAxisVector": {"_": "vector", "v": [0, 0, 1]},
+                         "thirdAxisVector": {"_": "vector", "v": [1, 0, 0]}}},
+         "bodies_after": [source]},
+        {"index": 3, "name": "Origin1", "entity": "JointOrigin", "suppressed": False,
+         "x": {"props": {"geometry": {"origin": {"_": "point", "mm": [5, 5, 10]}},
+                         "primaryAxisVector": {"_": "vector", "v": [0, 0, 1]},
+                         "thirdAxisVector": {"_": "vector", "v": [1, 0, 0]}}},
+         "bodies_after": [source]}])
+    return doc, 1000.0, 4
+
+
 CASES = [case_rounded_plate, case_chamfered_block, case_shelled_box,
          case_parametric_rebuild, case_negative_controls,
          case_constrained_sketch, case_dimensionless_parameter,
@@ -641,7 +664,9 @@ CASES = [case_rounded_plate, case_chamfered_block, case_shelled_box,
          , case_delete_face
          , case_loft_sections
          , case_unreadable_profiles
-        ]
+         , case_joint_origin
+         ]
+
 
 
 def run(cmd):

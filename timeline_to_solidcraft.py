@@ -1304,6 +1304,90 @@ def emit_sphere(step, out, ctx):
     return {"radius_mm": sph[0]["radius_mm"], "operation": op}
 
 
+def _joint_occurrence(step, ctx):
+    indexed = (ctx.get("origin_occurrences") or {}).get(step.get("index"))
+    if indexed:
+        return indexed
+    component = step.get("parent_component")
+    if not component:
+        return None
+    candidates = [record for record in ctx.get("occurrences", [])
+                  if record.get("component") == component]
+    if len(candidates) == 1:
+        return candidates[0]
+    raise Skip("joint origin occurrence is ambiguous for {}".format(component))
+
+
+def _joint_origin_geometry(step):
+    props = _x(step).get("props") or {}
+    geometry = props.get("geometry") or props
+    origin = geometry.get("origin") or geometry.get("point") or props.get("origin")
+    if isinstance(origin, dict):
+        origin = origin.get("mm") or origin.get("point") or origin.get("v")
+    primary = geometry.get("primaryAxisVector") or props.get("primaryAxisVector")
+    third = geometry.get("thirdAxisVector") or props.get("thirdAxisVector")
+
+    def vector(value, normalize=True):
+        if isinstance(value, dict):
+            value = value.get("v") or value.get("vector") or value.get("mm")
+        if not isinstance(value, (list, tuple)) or len(value) != 3:
+            return None
+        try:
+            result = [float(v) for v in value]
+        except (TypeError, ValueError):
+            return None
+        if not normalize:
+            return result
+        length = math.sqrt(sum(v * v for v in result))
+        if length < 1e-12:
+            return None
+        return [v / length for v in result]
+
+    point = vector(origin, normalize=False)
+    x_dir = vector(primary)
+    z_dir = vector(third)
+    if point is None or x_dir is None or z_dir is None:
+        raise Skip("joint origin has no recorded point or axes")
+    cross = [x_dir[1] * z_dir[2] - x_dir[2] * z_dir[1],
+             x_dir[2] * z_dir[0] - x_dir[0] * z_dir[2],
+             x_dir[0] * z_dir[1] - x_dir[1] * z_dir[0]]
+    if math.sqrt(sum(v * v for v in cross)) < 1e-9:
+        raise Skip("joint origin axes are parallel")
+    return point, x_dir, z_dir
+
+
+def emit_joint_origin(step, out, ctx):
+    point, x_dir, z_dir = _joint_origin_geometry(step)
+    occurrence = _joint_occurrence(step, ctx)
+    params = {"point": point, "x": x_dir, "z": z_dir}
+    if step.get("name"):
+        params["name"] = step["name"]
+    if occurrence:
+        full_path = occurrence.get("full_path") or ""
+        if "/" in full_path:
+            raise Skip("nested occurrence paths are not mapped yet")
+        name = occurrence.get("occurrence_name") or occurrence.get("name") or occurrence.get("full_path")
+        if not name:
+            raise Skip("joint origin occurrence has no recorded name")
+        params["occurrence"] = name
+    names = ctx.setdefault("joint_origin_names", {})
+    counts = ctx.setdefault("joint_origin_name_counts", {})
+    base = step.get("name") or "JointOrigin{}".format(step.get("index"))
+    count = counts.get(base, 0) + 1
+    actual = base if count == 1 else "{} ({})".format(base, count)
+    used = set(names.values())
+    while actual in used:
+        count += 1
+        counts[base] = count
+        actual = "{} ({})".format(base, count)
+    counts[base] = count
+    names[step.get("index")] = actual
+    params["name"] = actual
+    out.append({"command": "joint.origin", "params": params})
+    ctx.setdefault("joint_origins", {})[step.get("index")] = params
+    return {"origin": actual, "fusion_name": step.get("name"), "occurrence": params.get("occurrence")}
+
+
 def emit_occurrence(step, out, ctx):
     """Crosslink 2026-11-15 (evening): a component placed in the design.
 
@@ -2791,6 +2875,7 @@ HANDLERS = {
     "SphereFeature": emit_sphere,
     "Feature": emit_untyped,
     "Occurrence": emit_occurrence,
+    "JointOrigin": emit_joint_origin,
     "BaseFeature": emit_state_step,
     "DeriveFeature": emit_state_step,
     "ThreadFeature": emit_thread,
@@ -2867,6 +2952,22 @@ def disambiguate_bodies(doc):
     return len(shared)
 
 
+def _occurrence_context(doc):
+    records = doc.get("timeline") or []
+    occurrences = [record for record in records if record.get("entity") == "Occurrence"]
+    origin_occurrences = {}
+    for record in records:
+        props = (record.get("x") or {}).get("props") or {}
+        for side in ("One", "Two"):
+            origin = props.get("geometryOrOrigin" + side) or {}
+            occurrence = props.get("occurrence" + side) or {}
+            index = origin.get("timeline_index")
+            if index is not None and occurrence:
+                origin_occurrences[index] = occurrence
+    return {"timeline": {record.get("index"): record for record in records},
+            "occurrences": occurrences, "origin_occurrences": origin_occurrences}
+
+
 def translate(doc, with_constraints=False, cli=None):
     """Timeline document -> (command script, coverage report)."""
     # before the renaming below, which leaves `final_bodies` as they are
@@ -2877,6 +2978,7 @@ def translate(doc, with_constraints=False, cli=None):
     cmd_end = []      # len(cmds) after each step
     ctx = {"sketches": set(), "constraints": with_constraints, "cli": cli,
            "src_dir": doc.get("_dir")}
+    ctx.update(_occurrence_context(doc))
     vol_offset[threading.get_ident()] = {}
     import_lost[threading.get_ident()] = []
 
