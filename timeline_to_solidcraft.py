@@ -1722,10 +1722,54 @@ def _plane_of(v):
     return None
 
 
+def _mirror_source_names(step, ctx):
+    x = _x(step)
+    ins = x.get("inputs") or {}
+    ie = ins.get("inputEntities") or (x.get("props") or {}).get("inputEntities")
+    if not isinstance(ie, dict):
+        return _body_names(ie)
+    if ie.get("_") == "object":
+        items = [ie]
+    else:
+        items = ie.get("items")
+    if items is None:
+        return _body_names(ie)
+    if ie.get("count", 0) > len(items):
+        raise Skip("selection of {} entities is larger than what was recorded".format(ie["count"]))
+    records = ctx.get("timeline") or {}
+    names = []
+    for item in items:
+        if not isinstance(item, dict):
+            raise Skip("selection holds an unreadable entity")
+        kind = item.get("_")
+        if kind == "body":
+            candidates = [(item.get("body") or {}).get("name")]
+        elif kind == "object":
+            index = item.get("timeline_index")
+            source = records.get(index)
+            if source is None:
+                raise Skip("mirror input feature {} has no recorded timeline step".format(
+                    item.get("name") or index))
+            bodies = (source.get("x") or {}).get("bodies") or []
+            if not bodies:
+                raise Skip("mirror input feature {} has no recorded bodies".format(
+                    item.get("name") or index))
+            candidates = [b.get("name") for b in bodies]
+        else:
+            raise Skip("selection holds {} rather than bodies".format(
+                kind or item.get("type") or item))
+        for name in candidates:
+            if name and name not in names:
+                names.append(name)
+    if not names:
+        raise Skip("mirror has no recorded bodies")
+    return names
+
+
 def emit_mirror(step, out, ctx):
     x = _x(step)
     ins = x.get("inputs") or {}
-    names = _body_names(ins.get("inputEntities"))
+    names = _mirror_source_names(step, ctx)
     plane = _plane_of(ins.get("mirrorPlane")) or _plane_of((x.get("props") or {}).get("mirrorPlane"))
     if not names or not plane:
         raise Skip("mirror has no recorded bodies or plane")
@@ -2876,7 +2920,8 @@ def translate(doc, with_constraints=False, cli=None):
     steps = []
     cmd_end = []      # len(cmds) after each step
     ctx = {"sketches": set(), "constraints": with_constraints, "cli": cli,
-           "src_dir": doc.get("_dir")}
+           "src_dir": doc.get("_dir"),
+           "timeline": {record.get("index"): record for record in doc.get("timeline", [])}}
     vol_offset[threading.get_ident()] = {}
     import_lost[threading.get_ident()] = []
 

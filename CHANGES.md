@@ -135,6 +135,9 @@ Which designs are read:
   a later face-picked feature measuring from that face then silently took too much, and the error
   only became visible several steps further on, far from the fillet that actually caused it
   (`golden/run_golden.py`: `FilletRadiusRescue`).
+- Mirror selections that contain feature objects are resolved through their recorded timeline steps to
+  the source bodies, while direct body selections and post-mirror result bodies are kept distinct
+  (`golden/run_golden.py`: `MirrorFeatureInputs`).
 - A symmetric extrude now passes `convention: legacy_per_side`: Fusion's own distance for one is
   what each side measures, same as typed into its dialog, but the engine's default instead reads
   that number as the total thickness and splits it in half between the two sides, quietly halving
