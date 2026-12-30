@@ -138,6 +138,8 @@ Which designs are read:
 - Mirror selections that contain feature objects are resolved through their recorded timeline steps to
   the source bodies, while direct body selections and post-mirror result bodies are kept distinct
   (`golden/run_golden.py`: `MirrorFeatureInputs`).
+- Mirror combine is also enabled when every recorded source body crosses the mirror plane, matching
+  Fusion's combined result for overlapping mirror bodies (`golden/run_golden.py`: `MirrorOverlap`).
 - A symmetric extrude now passes `convention: legacy_per_side`: Fusion's own distance for one is
   what each side measures, same as typed into its dialog, but the engine's default instead reads
   that number as the total thickness and splits it in half between the two sides, quietly halving

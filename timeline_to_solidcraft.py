@@ -1766,6 +1766,78 @@ def _mirror_source_names(step, ctx):
     return names
 
 
+def _mirror_source_bodies(step, ctx):
+    x = _x(step)
+    ins = x.get("inputs") or {}
+    ie = ins.get("inputEntities") or (x.get("props") or {}).get("inputEntities")
+    if not isinstance(ie, dict):
+        return []
+    items = [ie] if ie.get("_") == "object" else ie.get("items")
+    if items is None:
+        return []
+    records = ctx.get("timeline") or {}
+    bodies = []
+    for item in items:
+        if not isinstance(item, dict):
+            continue
+        if item.get("_") == "body":
+            body = item.get("body") or {}
+            if body:
+                bodies.append(body)
+        elif item.get("_") == "object":
+            source = records.get(item.get("timeline_index")) or {}
+            bodies.extend((source.get("x") or {}).get("bodies") or [])
+    return bodies
+
+
+def _bbox_crosses_plane(bbox, plane):
+    if isinstance(bbox, dict):
+        lo, hi = bbox.get("min"), bbox.get("max")
+    else:
+        try:
+            lo, hi = bbox[0], bbox[1]
+        except (TypeError, IndexError):
+            return False
+    origin = plane.get("origin") or [0, 0, 0]
+    normal = plane.get("normal") or [0, 1, 0]
+    if isinstance(origin, dict):
+        origin = origin.get("mm") or origin.get("point") or origin.get("v")
+    if isinstance(normal, dict):
+        normal = normal.get("v") or normal.get("vector")
+    try:
+        origin = [float(v) for v in origin]
+        normal = [float(v) for v in normal]
+        lo = [float(v) for v in lo]
+        hi = [float(v) for v in hi]
+    except (TypeError, ValueError):
+        return False
+    if len(origin) != 3 or len(normal) != 3 or len(lo) != 3 or len(hi) != 3:
+        return False
+    length = math.sqrt(sum(v * v for v in normal))
+    if length < 1e-12:
+        return False
+    normal = [v / length for v in normal]
+    offset = sum(origin[i] * normal[i] for i in range(3))
+    min_dot = sum((lo[i] if normal[i] >= 0 else hi[i]) * normal[i] for i in range(3))
+    max_dot = sum((hi[i] if normal[i] >= 0 else lo[i]) * normal[i] for i in range(3))
+    return min_dot + 1e-6 < offset < max_dot - 1e-6
+
+
+def _mirror_should_combine(step, ctx):
+    props = _x(step).get("props") or {}
+    if props.get("isCombine"):
+        return True
+    ins = _x(step).get("inputs") or {}
+    plane = _plane_of(ins.get("mirrorPlane")) or _plane_of(props.get("mirrorPlane"))
+    if not plane:
+        return False
+    bodies = _mirror_source_bodies(step, ctx)
+    if not bodies:
+        return False
+    return all(_bbox_crosses_plane(body.get("bbox_mm") or body.get("bbox"), plane)
+               for body in bodies)
+
+
 def emit_mirror(step, out, ctx):
     x = _x(step)
     ins = x.get("inputs") or {}
@@ -1774,7 +1846,7 @@ def emit_mirror(step, out, ctx):
     if not names or not plane:
         raise Skip("mirror has no recorded bodies or plane")
     params = {"bodies": [b for n in names for b in sc_bodies(n, ctx)], "plane": plane}
-    if (x.get("props") or {}).get("isCombine"):
+    if _mirror_should_combine(step, ctx):
         params["combine"] = True
     out.append({"command": "solid.mirror", "params": params})
     return {"bodies": names}

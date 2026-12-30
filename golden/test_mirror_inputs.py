@@ -54,6 +54,36 @@ class MirrorInputTests(unittest.TestCase):
         with self.assertRaises(MOD.Skip):
             MOD.emit_mirror(step, [], ctx)
 
+    def test_overlapping_source_forces_combine(self):
+        step = mirror_step([{"_": "object", "type": "ExtrudeFeature", "name": "Extrude1", "timeline_index": 1}])
+        step["x"]["props"]["isCombine"] = False
+        ctx = context()
+        ctx["timeline"][1] = {"x": {"bodies": [{"name": "SourceA", "bbox_mm": [[-5, -5, 0], [5, 5, 10]]}]}}
+        self.assertTrue(MOD._mirror_should_combine(step, ctx))
+
+    def test_disjoint_source_does_not_force_combine(self):
+        step = mirror_step([{"_": "object", "type": "ExtrudeFeature", "name": "Extrude1", "timeline_index": 1}])
+        step["x"]["props"]["isCombine"] = False
+        ctx = context()
+        ctx["timeline"][1] = {"x": {"bodies": [{"name": "SourceA", "bbox_mm": [[0, 0, 0], [10, 10, 10]]}]}}
+        self.assertFalse(MOD._mirror_should_combine(step, ctx))
+
+    def test_mixed_sources_do_not_force_combine(self):
+        step = mirror_step([{"_": "object", "type": "ExtrudeFeature", "name": "Extrude1", "timeline_index": 1}])
+        step["x"]["props"]["isCombine"] = False
+        ctx = context()
+        ctx["timeline"][1] = {"x": {"bodies": [
+            {"name": "SourceA", "bbox_mm": [[-5, -5, 0], [5, 5, 10]]},
+            {"name": "SourceB", "bbox_mm": [[0, 0, 0], [10, 10, 10]]}]}}
+        self.assertFalse(MOD._mirror_should_combine(step, ctx))
+
+    def test_recorded_combine_is_preserved(self):
+        step = mirror_step([{"_": "object", "type": "ExtrudeFeature", "name": "Extrude1", "timeline_index": 1}])
+        step["x"]["props"]["isCombine"] = True
+        ctx = context()
+        ctx["timeline"][1] = {"x": {"bodies": [{"name": "SourceA", "bbox_mm": [[0, 0, 0], [10, 10, 10]]}]}}
+        self.assertTrue(MOD._mirror_should_combine(step, ctx))
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -650,6 +650,29 @@ def case_mirror_feature_inputs():
     return doc, 2000.0, 3
 
 
+def case_mirror_overlap():
+    source = {"name": "SourceA", "solid": True, "volume_mm3": 1000,
+              "bbox_mm": [[-5, -5, 0], [5, 5, 10]]}
+    mirrored = {"name": "Mirrored", "solid": True, "volume_mm3": 1000,
+                "bbox_mm": [[-5, -5, 0], [5, 5, 10]]}
+    doc = design("MirrorOverlap", [], [
+        {"index": 0, "name": "Sketch1", "entity": "Sketch", "suppressed": False,
+         "sketch": sketch_rect(10, 10, name="Sketch1", x0=-5, y0=-5)},
+        {"index": 1, "name": "Extrude1", "entity": "ExtrudeFeature", "suppressed": False,
+         "distance": {"expression": "10 mm", "value_mm": 10}, "operation": "3",
+         "profiles": [{"sketch": "Sketch1", "point": [0, 0], "area_mm2": 100}],
+         "x": {"bodies": [source]}, "bodies_after": [source]},
+        {"index": 2, "name": "Mirror1", "entity": "MirrorFeature", "suppressed": False,
+         "x": {"body_count": 1, "bodies": [mirrored],
+               "inputs": {"inputEntities": {"_": "list", "count": 1, "items": [
+                   {"_": "object", "type": "ExtrudeFeature", "name": "Extrude1", "timeline_index": 1}]}},
+               "props": {"isCombine": False,
+                         "mirrorPlane": {"_": "construction_plane", "origin": [0, 0, 0],
+                                         "normal": [0, 1, 0]}}},
+         "bodies_after": [mirrored]}])
+    return doc, 1000.0, 3
+
+
 CASES = [case_rounded_plate, case_chamfered_block, case_shelled_box,
          case_parametric_rebuild, case_negative_controls,
          case_constrained_sketch, case_dimensionless_parameter,
@@ -665,6 +688,7 @@ CASES = [case_rounded_plate, case_chamfered_block, case_shelled_box,
          , case_loft_sections
          , case_unreadable_profiles
          , case_mirror_feature_inputs
+         , case_mirror_overlap
          ]
 
 
