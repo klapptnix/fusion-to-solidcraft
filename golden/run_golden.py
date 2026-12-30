@@ -627,6 +627,39 @@ def case_loft_sections():
     return doc, W * H * T, 3
 
 
+def case_as_built_joint():
+    source_a = {"name": "SourceA", "component": "PartA", "solid": True, "volume_mm3": 1000,
+                "bbox_mm": [[0, 0, 0], [10, 10, 10]]}
+    source_b = {"name": "SourceB", "component": "PartB", "solid": True, "volume_mm3": 1000,
+                "bbox_mm": [[10, 0, 0], [20, 10, 10]]}
+    identity = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]
+    doc = design("AsBuiltJoint", [], [
+        {"index": 0, "name": "Sketch1", "entity": "Sketch", "suppressed": False,
+         "sketch": sketch_rect(10, 10, name="Sketch1")},
+        {"index": 1, "name": "Extrude1", "entity": "ExtrudeFeature", "suppressed": False,
+         "distance": {"expression": "10 mm", "value_mm": 10}, "operation": "3",
+         "profiles": [{"sketch": "Sketch1", "point": [5, 5], "area_mm2": 100}],
+         "x": {"bodies": [source_a]}, "bodies_after": [source_a]},
+        {"index": 2, "name": "PartA:1", "entity": "Occurrence", "component": "PartA",
+         "occurrence_name": "PartA:1", "full_path": "PartA:1", "transform": identity,
+         "bodies_after": [source_a]},
+        {"index": 3, "name": "Sketch2", "entity": "Sketch", "suppressed": False,
+         "sketch": sketch_rect(10, 10, name="Sketch2", x0=10)},
+        {"index": 4, "name": "Extrude2", "entity": "ExtrudeFeature", "suppressed": False,
+         "distance": {"expression": "10 mm", "value_mm": 10}, "operation": "3",
+         "profiles": [{"sketch": "Sketch2", "point": [15, 5], "area_mm2": 100}],
+         "x": {"bodies": [source_b]}, "bodies_after": [source_a, source_b]},
+        {"index": 5, "name": "PartB:1", "entity": "Occurrence", "component": "PartB",
+         "occurrence_name": "PartB:1", "full_path": "PartB:1", "transform": identity,
+         "bodies_after": [source_a, source_b]},
+        {"index": 6, "name": "Joint1", "entity": "AsBuiltJoint", "suppressed": False,
+         "x": {"props": {"jointMotion": {"jointType": 2, "slideValue": 0.0, "slideLimits": {}},
+                         "occurrenceOne": {"name": "PartA:1", "full_path": "PartA:1"},
+                         "occurrenceTwo": {"name": "PartB:1", "full_path": "PartB:1"}}},
+         "bodies_after": [source_a, source_b]}])
+    return doc, 2000.0, 7
+
+
 CASES = [case_rounded_plate, case_chamfered_block, case_shelled_box,
          case_parametric_rebuild, case_negative_controls,
          case_constrained_sketch, case_dimensionless_parameter,
@@ -641,7 +674,8 @@ CASES = [case_rounded_plate, case_chamfered_block, case_shelled_box,
          , case_delete_face
          , case_loft_sections
          , case_unreadable_profiles
-        ]
+         , case_as_built_joint
+         ]
 
 
 def run(cmd):

@@ -1304,6 +1304,40 @@ def emit_sphere(step, out, ctx):
     return {"radius_mm": sph[0]["radius_mm"], "operation": op}
 
 
+def _as_built_occurrence_name(step, ctx, side):
+    props = _x(step).get("props") or {}
+    occurrence = props.get("occurrence" + side) or {}
+    if not isinstance(occurrence, dict):
+        raise Skip("as-built joint has no recorded occurrence")
+    name = occurrence.get("occurrence_name") or occurrence.get("name") or occurrence.get("full_path")
+    if not name:
+        raise Skip("as-built joint occurrence has no recorded name")
+    if name not in ctx.get("created_occurrences", set()):
+        raise Skip("as-built joint occurrence {} is not available".format(name))
+    return name
+
+
+def emit_as_built_joint(step, out, ctx):
+    props = _x(step).get("props") or {}
+    motion = props.get("jointMotion") or {}
+    joint_type = motion.get("jointType")
+    types = {0: "rigid", 1: "revolute", 2: "slider", 3: "cylindrical",
+             4: "pin_slot", 5: "planar", 6: "ball"}
+    if joint_type not in types:
+        raise Skip("unsupported as-built joint type {}".format(joint_type))
+    for key in ("rotationLimits", "slideLimits"):
+        limits = motion.get(key) or {}
+        if motion.get("isLimited") or limits.get("items") or limits.get("lowerLimit") is not None or limits.get("upperLimit") is not None:
+            raise Skip("as-built joint limits are not mapped yet")
+    a = _as_built_occurrence_name(step, ctx, "One")
+    b = _as_built_occurrence_name(step, ctx, "Two")
+    params = {"type": types[joint_type], "a": a, "b": b}
+    if step.get("name"):
+        params["name"] = step["name"]
+    out.append({"command": "joint.as_built", "params": params})
+    return {"joint": step.get("name"), "type": types[joint_type], "a": a, "b": b}
+
+
 def emit_occurrence(step, out, ctx):
     """Crosslink 2026-11-15 (evening): a component placed in the design.
 
@@ -1330,7 +1364,10 @@ def emit_occurrence(step, out, ctx):
         return {"carried": True}
     out.append({"command": "component.create", "params": {"name": comp, "activate": False}})
     made.add(comp)
-    return {"component": comp}
+    occurrence_name = step.get("occurrence_name") or step.get("name")
+    if occurrence_name:
+        ctx.setdefault("created_occurrences", set()).add(occurrence_name)
+    return {"component": comp, "occurrence": occurrence_name}
 
 
 def emit_move(step, out, ctx):
@@ -2791,6 +2828,7 @@ HANDLERS = {
     "SphereFeature": emit_sphere,
     "Feature": emit_untyped,
     "Occurrence": emit_occurrence,
+    "AsBuiltJoint": emit_as_built_joint,
     "BaseFeature": emit_state_step,
     "DeriveFeature": emit_state_step,
     "ThreadFeature": emit_thread,
@@ -2958,6 +2996,7 @@ def translate(doc, with_constraints=False, cli=None):
 
         handler = None if st0.get("mesh_base") else HANDLERS.get(kind)
         mark = len(cmds)
+        ctx["_created_occurrences_before"] = set(ctx.get("created_occurrences", set()))
         # what stands before this step: a frozen state undoes the step, and then only these exist
         ctx["built_before"] = ctx.get("built")
         detail = {}
@@ -3086,6 +3125,8 @@ def translate(doc, with_constraints=False, cli=None):
                     or (rec.get("lockstep") and not rec["lockstep"]["ok"])):
             if use_frozen_state(step, cmds, mark, ctx, cli, rec):
                 checked_now = True
+        if rec.get("status") in ("build-failed", "error", "untranslated"):
+            ctx["created_occurrences"] = ctx["_created_occurrences_before"]
         if isinstance(step.get("bodies_after"), list):
             ctx["fusion_bodies"] = _without_lost([b for b in step["bodies_after"] if b.get("solid") is not False])
             if not checked_now and ctx.get("built") is not None:
